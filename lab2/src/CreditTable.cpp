@@ -26,6 +26,10 @@ const Credit* CreditTable::findById(unsigned long long id) const {
     return nullptr;
 }
 
+const Credit* CreditTable::get(std::size_t index) const {
+    return credits_.get(index);
+}
+
 std::size_t CreditTable::size() const {
     return credits_.size();
 }

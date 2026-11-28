@@ -7,6 +7,7 @@
         счет нужен чтобы узнать его баланс и валюту, а затем начислить проценты со счета кредита в пользу банка
 */
 Account* findAccountByCreditId(BankState& bank, unsigned long long creditId) {
+    // clientCredits - таблица долговых обязательств клиентов (id клиента - id счета - id кредита)
     for (std::size_t i = 0; i < bank.clientCredits.size(); ++i) {
         const ClientCredit* clientCredit = bank.clientCredits.get(i);
         if (clientCredit->creditId == creditId) {

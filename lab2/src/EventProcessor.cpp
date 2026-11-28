@@ -1,6 +1,7 @@
 #include <stdexcept>
 
 #include <DateTime.hpp>
+#include <DailyCreditInterest.hpp>
 #include <EventProcessor.hpp>
 
 void processEvent(BankState& bank, const Event& event) {
@@ -28,7 +29,9 @@ void processEvent(BankState& bank, const Event& event) {
             };
             bank.bankDayEnded = true;
 
-            // начисления процентов, статистика и завершение обслуживания пока не реализованы
+            // начисление процентов по кредитам в пользу лицевого счета банка в валюте кредита
+            chargeDailyCreditInterest(bank, bank.bankDayEnd);
+
             return;
     }
 

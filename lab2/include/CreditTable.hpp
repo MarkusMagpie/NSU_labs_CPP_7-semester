@@ -14,5 +14,6 @@ public:
     bool add(const Credit& credit);
     Credit* findById(unsigned long long id);
     const Credit* findById(unsigned long long id) const;
+    const Credit* get(std::size_t index) const;
     std::size_t size() const;
 };
