@@ -15,5 +15,6 @@ public:
     bool add(const Deposit& deposit);
     Deposit* findById(unsigned long long id);
     const Deposit* findById(unsigned long long id) const;
+    const Deposit* get(std::size_t index) const;
     std::size_t size() const;
 };

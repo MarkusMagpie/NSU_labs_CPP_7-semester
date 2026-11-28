@@ -21,6 +21,8 @@ add_library(bank_core STATIC
     src/EventProcessor.cpp
     src/BankLookup.cpp
     src/DailyCreditInterest.cpp
+    src/DailyDepositInterest.cpp
+    src/Interest.cpp
     src/Transfer.cpp
     src/Enums.cpp
 )

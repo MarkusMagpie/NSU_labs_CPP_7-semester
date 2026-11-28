@@ -2,6 +2,7 @@
 
 #include <DateTime.hpp>
 #include <DailyCreditInterest.hpp>
+#include <DailyDepositInterest.hpp>
 #include <EventProcessor.hpp>
 
 void processEvent(BankState& bank, const Event& event) {
@@ -31,6 +32,9 @@ void processEvent(BankState& bank, const Event& event) {
 
             // начисление процентов по кредитам в пользу лицевого счета банка в валюте кредита
             chargeDailyCreditInterest(bank, bank.bankDayEnd);
+
+            // начисление процентов по вкладам от текущего остатка
+            payDailyRemainingInterest(bank, bank.bankDayEnd);
 
             return;
     }

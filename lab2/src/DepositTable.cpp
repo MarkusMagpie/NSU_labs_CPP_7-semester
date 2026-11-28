@@ -26,6 +26,10 @@ const Deposit* DepositTable::findById(unsigned long long id) const {
     return nullptr;
 }
 
+const Deposit* DepositTable::get(std::size_t index) const {
+    return deposits_.get(index);
+}
+
 std::size_t DepositTable::size() const {
     return deposits_.size();
 }

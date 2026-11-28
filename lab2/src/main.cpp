@@ -3,6 +3,7 @@
 #include <exception>
 
 #include <BankState.hpp>
+#include <DailyDepositInterest.hpp>
 #include <EventProcessor.hpp>
 #include <InputReader.hpp>
 
@@ -33,6 +34,9 @@ int main() {
         while (readEvent(event)) {
             processEvent(bank, event);
         }
+    } catch (const BankDefault&) {
+        std::printf("Bank defaulted\n");
+        return EXIT_FAILURE;
     } catch (const std::exception& error) {
         std::fprintf(stderr, "Ошибка чтения: %s\n", error.what());
         return EXIT_FAILURE;
