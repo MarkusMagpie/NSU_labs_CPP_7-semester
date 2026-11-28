@@ -10,21 +10,21 @@ message(STATUS "source directory: ${CMAKE_SOURCE_DIR}")
 message(STATUS "WITH_TESTS: ${WITH_TESTS}")
 
 add_library(bank_core STATIC
-    src/BankRounding.cpp 
-    src/DateTime.cpp 
-    src/Money.cpp
-    src/AccountTable.cpp
-    src/DepositTable.cpp
-    src/CreditTable.cpp
-    src/ClientTable.cpp
-    src/InputReader.cpp
-    src/EventProcessor.cpp
-    src/BankLookup.cpp
-    src/DailyCreditInterest.cpp
-    src/DailyDepositInterest.cpp
-    src/Interest.cpp
-    src/Transfer.cpp
-    src/Enums.cpp
+    src/types/BankRounding.cpp
+    src/types/DateTime.cpp
+    src/types/Money.cpp
+    src/tables/AccountTable.cpp
+    src/tables/DepositTable.cpp
+    src/tables/CreditTable.cpp
+    src/tables/ClientTable.cpp
+    src/io/InputReader.cpp
+    src/events/EventProcessor.cpp
+    src/bank/BankLookup.cpp
+    src/bank/DailyCreditInterest.cpp
+    src/bank/DailyDepositInterest.cpp
+    src/bank/Interest.cpp
+    src/bank/Transfer.cpp
+    src/types/Enums.cpp
 )
 
 target_include_directories(bank_core PUBLIC

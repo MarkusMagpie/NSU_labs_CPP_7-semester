@@ -1,6 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
-#include <BankRounding.hpp>
+#include <types/BankRounding.hpp>
 
 // подключение Catch2 и CTest
 TEST_CASE("Catch2 работает") {

@@ -2,10 +2,10 @@
 #include <cstdlib>
 #include <exception>
 
-#include <BankState.hpp>
-#include <DailyDepositInterest.hpp>
-#include <EventProcessor.hpp>
-#include <InputReader.hpp>
+#include <bank/BankState.hpp>
+#include <bank/DailyDepositInterest.hpp>
+#include <events/EventProcessor.hpp>
+#include <io/InputReader.hpp>
 
 int main() {
     try {
