@@ -45,7 +45,12 @@ void processEvent(BankState& bank, const Event& event) {
             // начисление процентов по вкладам от минимального остатка за день
             payDailyMinInterest(bank, bank.bankDayEnd);
 
+            // TODO: обработка еще оставшихся клиентов, статистика по рабочим местам
+
             return;
+
+        case EventType::PersonalAppeal:
+            throw std::runtime_error("Обработка Personal Appeal пока не реализована");
     }
 
     throw std::invalid_argument("Неизвестный тип события");

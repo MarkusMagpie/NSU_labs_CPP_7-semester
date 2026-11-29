@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
+#include <utility>
 
 #include <io/InputReader.hpp>
 #include <types/Money.hpp>
@@ -343,12 +344,68 @@ bool readEvent(Event& event) {
         trimTrailingSpaces(event_name);
         if (std::strncmp(event_name, "Start of Bank Day", 100) == 0) {
             candidate.type = EventType::StartOfBankDay;
-            event = candidate;
+            event = std::move(candidate);
+
             return true;
         }
+
         if (std::strncmp(event_name, "End of Bank Day", 100) == 0) {
             candidate.type = EventType::EndOfBankDay;
-            event = candidate;
+            event = std::move(candidate);
+
+            return true;
+        }
+
+        // “%llu # %llu:%llu # Personal Appeal # %99[a-zA-Z0-9/_ ] # %99[a-zA-Z0-9/_ ] # %llu”
+        /*
+            пример:
+            5 # 18:50 # Personal Appeal # Hitchcock Alfred Joseph # Individual # 2
+            Balance Inquiry # 101
+            Close Account # 101
+        */
+        if (std::strncmp(event_name, "Personal Appeal", 15) == 0) {
+            PersonalAppeal& appeal = candidate.personalAppeal; // сразу пишу в поле-структуру personalAppeal кандидата на обработку события
+            int endOffset = 0;
+            const int appealFields = std::sscanf(
+                event_name, 
+                "Personal Appeal # %99[a-zA-Z0-9/_ ] # %99[a-zA-Z0-9/_ ] # %llu %n",
+                appeal.name, // Hitchcock Alfred Joseph
+                appeal.clientKind, // Individual
+                &appeal.operationCount, // 2
+                &endOffset
+            );
+            if (appealFields != 3 || endOffset == 0 || event_name[endOffset] != '\0') {
+                throw std::runtime_error("Не удалось прочитать заголовок Personal Appeal");
+            }
+            trimTrailingSpaces(appeal.name);
+            trimTrailingSpaces(appeal.clientKind);
+            if (std::strncmp(appeal.clientKind, "Individual", 100) != 0 &&
+                std::strncmp(appeal.clientKind, "Legal Entity", 100) != 0) {
+                throw std::runtime_error("Неизвестный тип посетителя Personal Appeal");
+            }
+            if (appeal.operationCount > 100000) {
+                throw std::runtime_error("Количество операций Personal Appeal превышает 100000");
+            }
+
+            // создание массива для операций
+            if (appeal.operationCount != 0) {
+                appeal.operations = std::make_unique<AppealOperation[]>(appeal.operationCount);
+            }
+
+            // чтение строк операций
+            for (unsigned long long i = 0; i < appeal.operationCount; ++i) {
+                char* operation = appeal.operations[i].text;
+                if (std::scanf(" %1023[^\n]", operation) != 1) {
+                    throw std::runtime_error("Не удалось прочитать операцию Personal Appeal");
+                }
+                // пример результата: appeal.operations[0].text // "Balance Inquiry # 101"
+                
+                std::scanf("%*[^\n]"); // отброс остатка строки
+            }
+
+            candidate.type = EventType::PersonalAppeal;
+            event = std::move(candidate);
+
             return true;
         }
     }
