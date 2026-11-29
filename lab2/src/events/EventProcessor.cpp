@@ -20,6 +20,12 @@ void processEvent(BankState& bank, const Event& event) {
             bank.bankDayStarted = true;
             bank.bankDayEnded = false;
 
+            // в начале дня текущий баланс становится и минимальным
+            for (std::size_t i = 0; i < bank.accounts.size(); ++i) {
+                Account* account = bank.accounts.get(i);
+                account->dailyMinBalance = account->balance;
+            }
+
             return;
 
         case EventType::EndOfBankDay:
@@ -35,6 +41,9 @@ void processEvent(BankState& bank, const Event& event) {
 
             // начисление процентов по вкладам от текущего остатка
             payDailyRemainingInterest(bank, bank.bankDayEnd);
+
+            // начисление процентов по вкладам от минимального остатка за день
+            payDailyMinInterest(bank, bank.bankDayEnd);
 
             return;
     }

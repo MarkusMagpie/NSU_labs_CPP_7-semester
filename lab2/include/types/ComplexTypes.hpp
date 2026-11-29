@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <types/BasicTypes.hpp>
 #include <types/Enums.hpp>
 
@@ -8,6 +10,7 @@ struct Account {
     AccountType type; // Тип счета: debit; deposit; credit
     Money balance; // Объем средств на счете
     Currency currency; // Валюта счета: RUB; YUAN; USD; EUR
+    std::optional<Money> dailyMinBalance = std::nullopt; // минимальный баланс с начала учета за день
 };
 
 struct Deposit {

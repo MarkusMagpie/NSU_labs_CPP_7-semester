@@ -14,5 +14,7 @@ public:
     bool add(const Account& account);
     Account* findById(unsigned long long id);
     const Account* findById(unsigned long long id) const;
+    Account* get(std::size_t index);
+    const Account* get(std::size_t index) const;
     std::size_t size() const;
 };

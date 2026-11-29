@@ -26,6 +26,14 @@ const Account* AccountTable::findById(unsigned long long id) const {
     return nullptr;
 }
 
+Account* AccountTable::get(std::size_t index) {
+    return accounts_.get(index);
+}
+
+const Account* AccountTable::get(std::size_t index) const {
+    return accounts_.get(index);
+}
+
 std::size_t AccountTable::size() const {
     return accounts_.size();
 }

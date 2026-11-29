@@ -12,3 +12,6 @@ public:
 
 // начислить проценты по вкладам Compounded Daily Remaining
 void payDailyRemainingInterest(BankState& bank, DateTime timestamp);
+
+// начислить проценты по вкладам Compounded Daily Min
+void payDailyMinInterest(BankState& bank, DateTime timestamp);

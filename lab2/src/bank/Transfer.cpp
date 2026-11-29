@@ -132,5 +132,15 @@ TransferResult transfer(Account& from, Account& to, Money amount, DateTime times
     from.balance = newFromBalance;
     to.balance = newToBalance;
 
+    /* -------------------------------------------------------------------- */
+    // если учет минимума включен то сохраняю наименьший баланс за день
+    if (from.dailyMinBalance && from.balance < *from.dailyMinBalance) {
+        from.dailyMinBalance = from.balance;
+    }
+    if (to.dailyMinBalance && to.balance < *to.dailyMinBalance) {
+        to.dailyMinBalance = to.balance;
+    }
+    /* -------------------------------------------------------------------- */
+
     return TransferResult::Success;
 }
