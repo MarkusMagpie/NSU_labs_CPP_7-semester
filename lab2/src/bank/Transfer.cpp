@@ -1,10 +1,10 @@
-#include <cstdio>
 #include <limits>
 #include <stdexcept>
 
 #include <types/DateTime.hpp>
 #include <types/Money.hpp>
 #include <bank/Transfer.hpp>
+#include <bank/OrderBook.hpp>
 
 namespace {
 // сравнение модулей сумм: |left| < |right| -> -1; |left| > |right| -> 1
@@ -121,13 +121,13 @@ TransferResult transfer(Account& from, Account& to, Money amount, DateTime times
         return TransferResult::AmountOutOfRange;
     }
 
+    /* --- ЛОГ ТРАНЗАКЦИЙ --- */
     // запись в stderr как требует ТЗ для журнала транзакций
     // например: 5 # 19:0 # 101 -> 201 # 2.350
-    if (std::fprintf(stderr, "%llu # %llu:%llu # %llu -> %llu # %llu.%03llu\n",
-                     timestamp.date, timestamp.time.hour, timestamp.time.minute,
-                     from.id, to.id, amountParts.whole, amountParts.thousandths) < 0) {
+    if (!OrderBook::logTransfer(timestamp, from.id, to.id, amountParts)) {
         return TransferResult::LogError;
     }
+    /* ---------------------- */
 
     from.balance = newFromBalance;
     to.balance = newToBalance;

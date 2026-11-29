@@ -46,7 +46,7 @@ void chargeDailyCreditInterest(BankState& bank, DateTime timestamp) {
             throw std::runtime_error("не найден лицевой счет банка для кредита " + std::to_string(credit->id));
         }
 
-        // ! допуск отрицательного баланса счета кредита
+        // ТРАНЗАЦИЯ + ЛОГ ТРАНЗАЦИИ
         const TransferResult result = transfer(*creditAccount, *bankAccount, interest, timestamp, 
             OverdraftPolicy::Allow);
         if (result != TransferResult::Success) {

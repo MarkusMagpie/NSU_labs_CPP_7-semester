@@ -39,6 +39,7 @@ void payDailyRemainingInterest(BankState& bank, DateTime timestamp) {
             throw std::runtime_error("Не найден лицевой счёт банка для вклада " + std::to_string(deposit->id));
         }
 
+        // ТРАНЗАЦИЯ + ЛОГ ТРАНЗАЦИИ
         const TransferResult result = transfer(*bankAccount, *depositAccount, interest, timestamp);
         /*
         Если выполнить перевод с лицевого счета банка невозможно из-за нехватки средств то программа должна 
