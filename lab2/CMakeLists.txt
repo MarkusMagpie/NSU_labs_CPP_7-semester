@@ -19,7 +19,9 @@ add_library(bank_core STATIC
     src/tables/ClientTable.cpp
     src/io/InputReader.cpp
     src/events/EventProcessor.cpp
+    src/events/OperationType.cpp
     src/bank/BankLookup.cpp
+    src/bank/BalanceInquiry.cpp
     src/bank/DailyCreditInterest.cpp
     src/bank/DailyDepositInterest.cpp
     src/bank/Interest.cpp

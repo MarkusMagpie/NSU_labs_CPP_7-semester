@@ -14,5 +14,6 @@ public:
     bool add(const Client& client);
     Client* findById(unsigned long long id);
     const Client* findById(unsigned long long id) const;
+    const Client* get(std::size_t index) const;
     std::size_t size() const;
 };

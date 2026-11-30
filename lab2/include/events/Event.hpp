@@ -23,7 +23,7 @@ struct PersonalAppeal {
 };
 
 struct Event {
-    DateTime timestamp;
+    DateTime timestamp; // дата и время из входного сообщения события (например для события Personal Appeal - время обращения посетителя)
     EventType type;
     PersonalAppeal personalAppeal;
 };

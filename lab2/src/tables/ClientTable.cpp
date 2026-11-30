@@ -26,6 +26,10 @@ const Client* ClientTable::findById(unsigned long long id) const {
     return nullptr;
 }
 
+const Client* ClientTable::get(std::size_t index) const {
+    return clients_.get(index);
+}
+
 std::size_t ClientTable::size() const {
     return clients_.size();
 }
