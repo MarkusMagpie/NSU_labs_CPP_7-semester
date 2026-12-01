@@ -62,8 +62,6 @@ bool processBalanceInquiry(BankState& bank, const PersonalAppealInput& appeal,
         throw std::runtime_error(std::string("Клиент не найден: ") + appeal.name);
     }
 
-    // TODO: учитывать очередь и закрытие банка в 19:00 / рабочие места(?)
-
     const BalanceInquiryResult result = inquireBalance(bank, client->id, accountId);
     switch (result.status) {
         case BalanceInquiryStatus::Success:

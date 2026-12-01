@@ -13,7 +13,7 @@ enum class AppealOperationStatus {
     Rejected
 };
 
-// этапы обслуживания посетителя
+// статусы обслуживания обращения посетителя
 enum class AppealStatus {
     Waiting,
     InService,

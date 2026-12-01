@@ -27,9 +27,9 @@ class AppealQueue {
 private:
     // одна запись в очереди личных обращений
     struct Entry {
-        std::unique_ptr<PersonalAppealState> appeal; // ожидающее обращение
-        WorkPlaceType requiredWorkPlace{}; // тип рабочего места которое ему сейчас требуется
-        unsigned long long operationIndex = 0; // индекс ожидающей операции внутри обращения
+        std::unique_ptr<PersonalAppealState> appeal; // данные посетителя, его операции и их текущие состояния
+        WorkPlaceType requiredWorkPlace{}; // тип рабочего места на которое он ожидает назначения
+        unsigned long long operationIndex = 0; // индекс ожидающей операции в массиве операций обращения
     };
     std::unique_ptr<Entry[]> entries_;
     std::size_t size_ = 0;
@@ -38,9 +38,9 @@ public:
 
     AppealQueue();
 
-    // передть владение обращением appeal в очереди личных обращением
-    EnqueueAppealResult enqueue(std::unique_ptr<PersonalAppealState>& appeal, ClientType clientType);
-    // назначить первое ожидающее обращение подходящее СВОБОДНОМУ рабочему месту
+    // положить обращение appeal в очередь личных обращений 
+    EnqueueAppealResult enqueue(std::unique_ptr<PersonalAppealState>& appeal, ClientType clientType); 
+    // забрать первое подходящее ожидающее личное обращение из очереди и назначить ему свободное рабочее место
     WorkPlaceAssignment assignNext(WorkPlaceState& workPlace);
     std::size_t size() const;
 };

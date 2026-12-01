@@ -18,6 +18,7 @@ EnqueueAppealResult AppealQueue::enqueue(
         return EnqueueAppealResult::InvalidAppeal;
     }
 
+    // назначение типа рабочего места на которое посетитель ожидает назначения appeal
     WorkPlaceType requiredWorkPlace;
     switch (clientType) {
         case ClientType::IndividualClient:
@@ -50,7 +51,7 @@ EnqueueAppealResult AppealQueue::enqueue(
         return EnqueueAppealResult::UnsupportedOperation;
     }
 
-    // передача обращения в очередь личных обращений
+    // заполняю запись в очереди личных обращений
     entries_[size_].appeal = std::move(appeal);
     entries_[size_].requiredWorkPlace = requiredWorkPlace;
     entries_[size_].operationIndex = operationIndex;
