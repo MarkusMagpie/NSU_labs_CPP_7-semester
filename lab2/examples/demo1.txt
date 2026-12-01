@@ -1,0 +1,27 @@
+Accounts 3
+101 # deposit # 1000.000 # RUB
+102 # deposit # 2000.000 # RUB
+900 # debit # 10000.000 # RUB
+Debits 2
+301 # 36.5 # Compounded Daily Remaining # 1 # 365
+302 # 0.0 # Compounded Daily Remaining # 1 # 365
+Credits 0
+Clients 2
+1 # Alice # Individual Client
+2 # Bob # Individual Client
+Client Debit 2
+1 # 101 # 301
+2 # 102 # 302
+Bank Accounts 1
+900
+Client Credit 0
+Work Places 1
+Client Manager # 1
+Exchange Rates 0
+1 # 8:00 # Start of Bank Day
+1 # 10:00 # Personal Appeal # Alice # Individual # 2
+Balance Inquiry # 101
+Request Debit Card # RUB # Compounded Daily Remaining
+1 # 10:01 # Personal Appeal # Bob # Individual # 1
+Balance Inquiry # 102
+1 # 19:00 # End of Bank Day
