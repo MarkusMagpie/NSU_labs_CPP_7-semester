@@ -26,6 +26,7 @@ int main() {
         readClientCredits(bank.clientCredits);
 
         readWorkPlaces(bank.workPlaces);
+        initializeWorkPlaceStates(bank.workPlaces, bank.workPlaceStates);
 
         readExchangeRates(bank.exchangeRates);
         /* --------------------------------------------- */
@@ -34,6 +35,8 @@ int main() {
         while (readEvent(event)) {
             processEvent(bank, event);
         }
+        
+        finishPendingServices(bank);
     } catch (const BankDefault&) {
         std::printf("Bank defaulted\n");
         return EXIT_FAILURE;

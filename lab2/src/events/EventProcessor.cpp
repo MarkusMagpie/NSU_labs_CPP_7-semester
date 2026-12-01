@@ -2,6 +2,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <types/DateTime.hpp>
 #include <bank/BalanceInquiry.hpp>
@@ -12,7 +13,7 @@
 
 namespace {
 // поиск клиента по обращению appeal
-const Client* findAppealClient(const BankState& bank, const PersonalAppeal& appeal) {
+const Client* findAppealClient(const BankState& bank, const PersonalAppealInput& appeal) {
     const Client* found = nullptr;
     
     // обход таблицы клиентов
@@ -45,7 +46,7 @@ const Client* findAppealClient(const BankState& bank, const PersonalAppeal& appe
 }
 
 // обработка операции "Узнать баланс счёта accountId"
-void processBalanceInquiry(BankState& bank, const PersonalAppeal& appeal, 
+bool processBalanceInquiry(BankState& bank, const PersonalAppealInput& appeal,
     const char* operation, DateTime operationTime) 
 {
     unsigned long long accountId = 0;
@@ -67,55 +68,254 @@ void processBalanceInquiry(BankState& bank, const PersonalAppeal& appeal,
     switch (result.status) {
         case BalanceInquiryStatus::Success:
             printBalanceInquiry(operationTime, accountId, result.balance);
-            break;
+            return true;
         case BalanceInquiryStatus::UnknownAccount:
             std::printf("%llu # %llu:%llu # Client error. Unknown account\n",
                 operationTime.date, operationTime.time.hour, operationTime.time.minute);
-            break;
+            return false;
         case BalanceInquiryStatus::AccessDenied:
             std::printf("%llu # %llu:%llu # Client error. Access denied\n",
                 operationTime.date, operationTime.time.hour, operationTime.time.minute);
-            break;
+            return false;
+    }
+    throw std::logic_error("Неизвестный результат запроса баланса");
+}
+
+/* --- старый обработчик - выполнял операции сразу без очереди --- */
+// [[maybe_unused]] void processPersonalAppeal(BankState& bank, const Event& event) {
+//     const PersonalAppealInput& appeal = event.personalAppeal;
+//     DateTime operationTime = event.timestamp;
+
+//     // обхожу количество операций которое было указано
+//     for (unsigned long long i = 0; i < appeal.operationCount; ++i) {
+//         const char* operation = appeal.operations[i].text;
+
+//         switch (parseOperationType(operation)) {
+//             case OperationType::BalanceInquiry:
+//                 processBalanceInquiry(bank, appeal, operation, operationTime);
+//                 // + 5 минут к началу операции
+//                 operationTime = addMinutes(operationTime, 5);
+//                 break;
+//             case OperationType::CreateAccount:
+//             case OperationType::CloseAccount:
+//             case OperationType::WithdrawFunds:
+//             case OperationType::TopUpFunds:
+//             case OperationType::GetLoan:
+//             case OperationType::RequestCreditCard:
+//             case OperationType::GetCreditCard:
+//             case OperationType::MakeDeposit:
+//             case OperationType::RequestDebitCard:
+//             case OperationType::GetDebitCard:
+//             case OperationType::CurrencyExchange:
+//                 throw std::runtime_error(std::string("Операция пока не реализована: ") + operation);
+//         }
+//     }
+// }
+/* --------------------------------------------------------------- */
+
+// назначить ожидающих посетителей свободным подходящим им рабочим местам
+// (попытка найти свободные места для клиентов уже находящихся в очереди)
+void assignWaitingAppeals(BankState& bank, DateTime startTime) {
+    // новых ожидающих посетителей после закрытия не назначать
+    if (bank.bankDayEnded || startTime.time.hour >= 19) {
+        return;
+    }
+
+    // обход состояний отдельных рабочих мест
+    for (std::size_t i = 0; i < bank.workPlaceStates.size(); ++i) {
+        WorkPlaceState* workPlace = bank.workPlaceStates.get(i);
+        // занятые места не могут быть выданы -> скип
+        if (workPlace->busy) {
+            continue;
+        }
+
+        if (bank.activeAssignments[i].appeal) {
+            throw std::logic_error("У свободного рабочего места осталось активное обращение");
+        }
+
+        const DateTime finishTime = addMinutes(startTime, 5);
+        
+        // assignNext() ищет первое ожидающее обращение (appeal) которому подходит тип workPlace если оно свободно
+        WorkPlaceAssignment assignment = bank.appealQueue.assignNext(*workPlace);
+        if (assignment.appeal) {
+            assignment.startTime = startTime;
+            assignment.finishTime = finishTime;
+            bank.activeAssignments[i] = std::move(assignment);
+        }
     }
 }
 
-void processPersonalAppeal(BankState& bank, const Event& event) {
-    const PersonalAppeal& appeal = event.personalAppeal;
-    DateTime operationTime = event.timestamp;
+// найти ближайшее завершение услуги среди уже назначенных услуг
+/*
+    пример: 
+        рабочее место 0 - закончится в 10:05
+        рабочее место 1 - закончится в 10:03
+        рабочее место 2 - свободно
+    функция запишет:
+        finishTime = 10:03;
+        index = 1;
+*/
+bool nextServiceFinish(const BankState& bank, DateTime& finishTime, std::size_t& index) {
+    bool found = false;
 
-    // обхожу количество операций которое было указано
-    for (unsigned long long i = 0; i < appeal.operationCount; ++i) {
-        const char* operation = appeal.operations[i].text;
+    // просмотр уже назначенных услуг и найти ту которая закончится раньше остальных
+    for (std::size_t i = 0; i < bank.workPlaceStates.size(); ++i) {
+        const WorkPlaceAssignment& assignment = bank.activeAssignments[i];
+        if (assignment.appeal && (!found || compareDateTime(assignment.finishTime, finishTime) < 0)) {
+            finishTime = assignment.finishTime;
+            index = i;
 
-        switch (parseOperationType(operation)) {
-            case OperationType::BalanceInquiry:
-                processBalanceInquiry(bank, appeal, operation, operationTime);
-                // + 5 минут к началу операции
-                operationTime = addMinutes(operationTime, 5);
-                break;
-            case OperationType::CreateAccount:
-            case OperationType::CloseAccount:
-            case OperationType::WithdrawFunds:
-            case OperationType::TopUpFunds:
-            case OperationType::GetLoan:
-            case OperationType::RequestCreditCard:
-            case OperationType::GetCreditCard:
-            case OperationType::MakeDeposit:
-            case OperationType::RequestDebitCard:
-            case OperationType::GetDebitCard:
-            case OperationType::CurrencyExchange:
-                throw std::runtime_error(std::string("Операция пока не реализована: ") + operation);
+            found = true;
         }
     }
+
+    return found;
+}
+
+// завершить одну услугу
+// index - номер элемента в bank.activeAssignments который вернул nextServiceFinish()
+void completeService(BankState& bank, std::size_t index) {
+    WorkPlaceAssignment& assignment = bank.activeAssignments[index];
+    PersonalAppealState& waiting = *assignment.appeal;
+
+    const unsigned long long completedIndex = assignment.operationIndex;
+    const char* operation = waiting.appeal.operations[completedIndex].text;
+    
+    bool success = false;
+    switch (parseOperationType(operation)) {
+        case OperationType::BalanceInquiry:
+            // обработка услуги/операции "Узнать баланс счета accountId"
+            success = processBalanceInquiry(bank, waiting.appeal, operation, assignment.finishTime);
+            break;
+        case OperationType::CreateAccount:
+        case OperationType::CloseAccount:
+        case OperationType::WithdrawFunds:
+        case OperationType::TopUpFunds:
+        case OperationType::GetLoan:
+        case OperationType::RequestCreditCard:
+        case OperationType::GetCreditCard:
+        case OperationType::MakeDeposit:
+        case OperationType::RequestDebitCard:
+        case OperationType::GetDebitCard:
+        case OperationType::CurrencyExchange:
+            throw std::runtime_error(std::string("Операция пока не реализована: ") + operation);
+    }
+    // обновление статуса операции
+    waiting.operationStatuses[completedIndex] = success ? 
+        AppealOperationStatus::Completed : 
+        AppealOperationStatus::Rejected;
+
+    // проверяет оставшиеся услуги посетителя
+    for (unsigned long long i = 0; i < waiting.appeal.operationCount; ++i) {
+        if (waiting.operationStatuses[i] != AppealOperationStatus::Pending) {
+            continue;
+        }
+
+        const char* nextOperation = waiting.appeal.operations[i].text;
+        if (parseOperationType(nextOperation) != OperationType::BalanceInquiry) {
+            throw std::runtime_error(std::string("Операция пока не реализована: ") + nextOperation);
+        }
+
+        assignment.operationIndex = i;
+        assignment.startTime = assignment.finishTime;
+        assignment.finishTime = addMinutes(assignment.startTime, 5);
+        waiting.operationStatuses[i] = AppealOperationStatus::InProgress;
+
+        return;
+    }
+
+    // операций больше нет -> освобождает место
+    waiting.status = AppealStatus::Finished;
+    assignment.workPlace->busy = false;
+    assignment = WorkPlaceAssignment{};
+}
+
+/*
+продвинуть обслуживание до заданного времени until
+пример: 
+    10:00 - клиент А занимает рабочее место, окончание в 10:05
+    10:01 - клиент Б встает в очередь рабочего места
+    10:10 - нужно продвинуть время
+в advanceServices():
+    10:05 - завершается А, место освобождается
+    10:05 - Б назначается на место, окончание в 10:10
+    10:10 - завершается Б
+*/
+void advanceServices(BankState& bank, DateTime until) {
+    if (bank.serviceClock && compareDateTime(until, *bank.serviceClock) < 0) {
+        throw std::runtime_error("События вне хронологического порядка не поддерживаются");
+    }
+
+    DateTime finishTime{};
+    std::size_t index = 0;
+    /*
+    найти ближайшее завершение услуги
+    если оно наступает <= until - завершить эту услугу (по index)
+    попытаться назначить ожидающих посетителей на свободные подходящие им рабочие местаа
+    повторять пока есть подходящие завершения услуг
+    */
+    while (nextServiceFinish(bank, finishTime, index) && compareDateTime(finishTime, until) <= 0) {
+        completeService(bank, index);
+        assignWaitingAppeals(bank, finishTime);
+    }
+    
+    // обсулуживание обработано до until
+    bank.serviceClock = until;
+}
+
+// добавить личное обращение event.personalAppeal в очередь личных обращений
+void enqueuePersonalAppeal(BankState& bank, Event& event) {
+    if (event.personalAppeal.operationCount == 0) {
+        return;
+    }
+
+    // поиск клиента по обращению event.personalAppeal
+    const Client* client = findAppealClient(bank, event.personalAppeal);
+    if (client == nullptr) {
+        throw std::runtime_error(std::string("Клиент не найден: ") + event.personalAppeal.name);
+    }
+
+    // создан объект личного обращения для очереди
+    auto appeal = std::make_unique<PersonalAppealState>(event.timestamp, std::move(event.personalAppeal));
+    const EnqueueAppealResult result = bank.appealQueue.enqueue(appeal, client->type);
+
+    switch (result) {
+        case EnqueueAppealResult::Success:
+            break;
+        case EnqueueAppealResult::Full:
+            throw std::runtime_error("Очередь личных обращений заполнена");
+        case EnqueueAppealResult::InvalidAppeal:
+            throw std::runtime_error("Некорректное личное обращение для очереди");
+        case EnqueueAppealResult::UnsupportedClient:
+            throw std::runtime_error("Тип клиента пока не поддерживается очередью");
+        case EnqueueAppealResult::UnsupportedOperation:
+            throw std::runtime_error("Операция пока не поддерживается очередью");
+    }
+
+    // назначить ожидающих посетителей свободным подходящим им рабочим местам
+    /*
+    например если 2 клиента имеют одинаковые обращения но у одного время обращения 10:00 а у другого 10:01, то
+        первый получит первый сразу получит место, а второй будет ждать (если рабочее место одно).
+    */
+    assignWaitingAppeals(bank, event.timestamp);
 }
 } // namespace
 
 
 
-void processEvent(BankState& bank, const Event& event) {
+void processEvent(BankState& bank, Event& event) {
     if (!isValidTime(event.timestamp.time)) {
         throw std::invalid_argument("Указано некорректное время события");
     }
+
+    // определить время до которого нужно продвинуть обслуживание
+    DateTime effectiveTime = event.timestamp;
+    if (event.type == EventType::StartOfBankDay) {
+        effectiveTime.time = Time{8, 0};
+    } else if (event.type == EventType::EndOfBankDay) {
+        effectiveTime.time = Time{19, 0};
+    }
+    advanceServices(bank, effectiveTime);
 
     switch (event.type) {
         case EventType::StartOfBankDay:
@@ -157,9 +357,23 @@ void processEvent(BankState& bank, const Event& event) {
             return;
 
         case EventType::PersonalAppeal:
-            processPersonalAppeal(bank, event);
+            if (event.timestamp.time.hour < 8 || event.timestamp.time.hour >= 19 || bank.bankDayEnded) {
+                throw std::runtime_error("Обработка обращений вне рабочего времени пока не реализована");
+            }
+
+            enqueuePersonalAppeal(bank, event);
             return;
     }
 
     throw std::invalid_argument("Неизвестный тип события");
+}
+
+void finishPendingServices(BankState& bank) {
+    DateTime finishTime{};
+    std::size_t index = 0;
+
+    // пока есть незавершенные услуги
+    while (nextServiceFinish(bank, finishTime, index)) {
+        advanceServices(bank, finishTime);
+    }
 }

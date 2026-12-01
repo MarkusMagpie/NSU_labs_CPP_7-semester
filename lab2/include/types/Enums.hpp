@@ -42,6 +42,7 @@ enum class ClientType {
     NotAClient
 };
 
+// тип рабочего места
 enum class WorkPlaceType {
     ClientManager,
     CashDesk,

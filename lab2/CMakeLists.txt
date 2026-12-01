@@ -21,6 +21,8 @@ add_library(bank_core STATIC
     src/events/EventProcessor.cpp
     src/events/OperationType.cpp
     src/bank/BankLookup.cpp
+    src/bank/WorkPlaceState.cpp
+    src/bank/AppealQueue.cpp
     src/bank/BalanceInquiry.cpp
     src/bank/DailyCreditInterest.cpp
     src/bank/DailyDepositInterest.cpp

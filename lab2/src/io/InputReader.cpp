@@ -364,7 +364,7 @@ bool readEvent(Event& event) {
             Close Account # 101
         */
         if (std::strncmp(event_name, "Personal Appeal", 15) == 0) {
-            PersonalAppeal& appeal = candidate.personalAppeal; // сразу пишу в поле-структуру personalAppeal кандидата на обработку события
+            PersonalAppealInput& appeal = candidate.personalAppeal; // сразу пишу в поле-структуру personalAppeal кандидата на обработку события
             int endOffset = 0;
             const int appealFields = std::sscanf(
                 event_name, 

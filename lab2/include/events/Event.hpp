@@ -15,7 +15,7 @@ struct AppealOperation {
     char text[1024]{};
 };
 
-struct PersonalAppeal {
+struct PersonalAppealInput {
     char name[100]{}; // ФИО или название организации
     char clientKind[100]{}; // "Individual" или "Legal Entity"
     unsigned long long operationCount = 0;
@@ -25,5 +25,5 @@ struct PersonalAppeal {
 struct Event {
     DateTime timestamp; // дата и время из входного сообщения события (например для события Personal Appeal - время обращения посетителя)
     EventType type;
-    PersonalAppeal personalAppeal;
+    PersonalAppealInput personalAppeal;
 };

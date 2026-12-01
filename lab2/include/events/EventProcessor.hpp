@@ -4,4 +4,6 @@
 #include <events/Event.hpp>
 
 // применение события к состоянию банка
-void processEvent(BankState& bank, const Event& event);
+void processEvent(BankState& bank, Event& event);
+// после конца входных данных завершить уже назначенные услуги
+void finishPendingServices(BankState& bank);

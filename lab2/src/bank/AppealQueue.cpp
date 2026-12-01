@@ -1,0 +1,105 @@
+#include <utility>
+
+#include <bank/AppealQueue.hpp>
+#include <events/OperationType.hpp>
+
+AppealQueue::AppealQueue() 
+    : entries_(std::make_unique<Entry[]>(capacity)) {}
+
+EnqueueAppealResult AppealQueue::enqueue(
+    std::unique_ptr<PersonalAppealState>& appeal, 
+    ClientType clientType) 
+{
+    if (size_ == capacity) {
+        return EnqueueAppealResult::Full;
+    }
+    // клиентское обращение существует, имеет статус Waiting и содержит массив операций и их состояний
+    if (!appeal || appeal->status != AppealStatus::Waiting || !appeal->appeal.operations || !appeal->operationStatuses) {
+        return EnqueueAppealResult::InvalidAppeal;
+    }
+
+    WorkPlaceType requiredWorkPlace;
+    switch (clientType) {
+        case ClientType::IndividualClient:
+        case ClientType::LegalEntity:
+            requiredWorkPlace = WorkPlaceType::ClientManager;
+            break;
+        case ClientType::VipIndividualClient:
+        case ClientType::VipLegalEntity:
+            requiredWorkPlace = WorkPlaceType::VipClientManager;
+            break;
+        case ClientType::NotAClient:
+            return EnqueueAppealResult::UnsupportedClient;
+        default:
+            return EnqueueAppealResult::UnsupportedClient;
+    }
+
+    /* --- ищет первую необработанную операцию (со статусом Pending) --- */ 
+    unsigned long long operationIndex = 0;
+    while (operationIndex < appeal->appeal.operationCount &&
+        appeal->operationStatuses[operationIndex] != AppealOperationStatus::Pending) {
+        ++operationIndex;
+    }
+    if (operationIndex == appeal->appeal.operationCount) {
+        return EnqueueAppealResult::InvalidAppeal;
+    }
+    /* ------------------------------------------------------------------ */ 
+
+    // проверка типа найденной необработанной операции (что он существует)
+    if (parseOperationType(appeal->appeal.operations[operationIndex].text) != OperationType::BalanceInquiry) {
+        return EnqueueAppealResult::UnsupportedOperation;
+    }
+
+    // передача обращения в очередь личных обращений
+    entries_[size_].appeal = std::move(appeal);
+    entries_[size_].requiredWorkPlace = requiredWorkPlace;
+    entries_[size_].operationIndex = operationIndex;
+    ++size_;
+
+    return EnqueueAppealResult::Success;
+}
+
+WorkPlaceAssignment AppealQueue::assignNext(WorkPlaceState& workPlace) {
+    // рабочее место не свободно
+    if (workPlace.busy) {
+        return {};
+    }
+
+    // обход очереди личных сообщений по size_
+    for (std::size_t i = 0; i < size_; ++i) {
+        // сравнение типа рабочего места нужного обращению и данному аргументом
+        if (entries_[i].requiredWorkPlace != workPlace.type) {
+            continue;
+        }
+
+        // найдено первое подходящее ожидающее обращение
+        /*
+        связываем:
+            конкретное рабочее место
+            личное обращение, которое ему назначили
+            индекс операции для выполнения
+        */
+        WorkPlaceAssignment assignment;
+        assignment.workPlace = &workPlace;
+        assignment.appeal = std::move(entries_[i].appeal);
+        assignment.operationIndex = entries_[i].operationIndex;
+
+        // остальные записи массива сдвигаются чтобы убрать из очереди назначенного посетителя
+        for (std::size_t j = i + 1; j < size_; ++j) {
+            entries_[j - 1] = std::move(entries_[j]);
+        }
+        --size_;
+
+        workPlace.busy = true;
+        assignment.appeal->status = AppealStatus::InService; // этап обращения
+        assignment.appeal->operationStatuses[assignment.operationIndex] = AppealOperationStatus::InProgress; // состояние операции
+
+        return assignment;
+    }
+
+    return {};
+}
+
+std::size_t AppealQueue::size() const {
+    return size_;
+}
