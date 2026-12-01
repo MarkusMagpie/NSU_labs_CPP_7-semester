@@ -224,8 +224,25 @@ void completeService(BankState& bank, std::size_t index) {
 
     // операций больше нет -> освобождает место
     waiting.status = AppealStatus::Finished;
+    ++assignment.workPlace->servedToday;
     assignment.workPlace->busy = false;
     assignment = WorkPlaceAssignment{};
+}
+
+// если все обслуживаемые посетители ушли то нужно вывести отложенную статистику закрытого дня
+void printPendingWorkPlaceReport(BankState& bank) {
+    if (!bank.pendingWorkPlaceReport) {
+        return;
+    }
+    
+    for (std::size_t i = 0; i < bank.workPlaceStates.size(); ++i) {
+        if (bank.activeAssignments[i].appeal) {
+            return;
+        }
+    }
+
+    printWorkPlaceDailyStats(bank.workPlaceStates, *bank.pendingWorkPlaceReport);
+    bank.pendingWorkPlaceReport.reset();
 }
 
 /*
@@ -255,6 +272,7 @@ void advanceServices(BankState& bank, DateTime until) {
     while (nextServiceFinish(bank, finishTime, index) && compareDateTime(finishTime, until) <= 0) {
         completeService(bank, index);
         assignWaitingAppeals(bank, finishTime);
+        printPendingWorkPlaceReport(bank);
     }
     
     // обсулуживание обработано до until
@@ -340,6 +358,10 @@ void processEvent(BankState& bank, Event& event) {
 
     switch (event.type) {
         case EventType::StartOfBankDay:
+            if (bank.pendingWorkPlaceReport) {
+                throw std::runtime_error("Нельзя начать новый день до завершения статистики предыдущего дня");
+            }
+
             // это фактическое начало дня
             bank.bankDayStart = DateTime{
                 event.timestamp.date, 
@@ -347,6 +369,11 @@ void processEvent(BankState& bank, Event& event) {
             };
             bank.bankDayStarted = true;
             bank.bankDayEnded = false;
+
+            // дневной счетчик начинается заново для каждого рабочего места банка
+            for (std::size_t i = 0; i < bank.workPlaceStates.size(); ++i) {
+                bank.workPlaceStates.get(i)->servedToday = 0;
+            }
 
             // в начале дня текущий баланс становится и минимальным
             for (std::size_t i = 0; i < bank.accounts.size(); ++i) {
@@ -376,7 +403,11 @@ void processEvent(BankState& bank, Event& event) {
             // начисление процентов по вкладам от минимального остатка за день
             payDailyMinInterest(bank, bank.bankDayEnd);
 
-            // TODO: оставшиеся услуги обслуживаемых клиентов и статистика по рабочим местам
+            // если в 19:00 еще обслуживают посетителей то дождаться их завершения перед выводом
+            bank.pendingWorkPlaceReport = bank.bankDayEnd.date;
+            printPendingWorkPlaceReport(bank);
+
+            // TODO: оставшиеся услуги обслуживаемых клиентов при переходе на другое место
 
             return;
 

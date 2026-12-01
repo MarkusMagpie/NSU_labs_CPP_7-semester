@@ -36,4 +36,5 @@ struct BankState {
     DateTime bankDayEnd{}; // фактический конец дня: дата события, 19:00
     
     std::optional<DateTime> serviceClock; // время до которого программа обработала обслуживание
+    std::optional<Date> pendingWorkPlaceReport; // день, статистика которого еще ожидает завершения обслуживания
 };
