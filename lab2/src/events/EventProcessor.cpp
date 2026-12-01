@@ -203,20 +203,21 @@ void completeService(BankState& bank, std::size_t index) {
         AppealOperationStatus::Completed : 
         AppealOperationStatus::Rejected;
 
-    // проверяет оставшиеся услуги посетителя
+    // обход оставшихся операций услуги
     for (unsigned long long i = 0; i < waiting.appeal.operationCount; ++i) {
         if (waiting.operationStatuses[i] != AppealOperationStatus::Pending) {
             continue;
         }
 
         const char* nextOperation = waiting.appeal.operations[i].text;
-        if (parseOperationType(nextOperation) != OperationType::BalanceInquiry) {
-            throw std::runtime_error(std::string("Операция пока не реализована: ") + nextOperation);
-        }
+        // if (parseOperationType(nextOperation) != OperationType::BalanceInquiry) {
+        //     throw std::runtime_error(std::string("Операция пока не реализована: ") + nextOperation);
+        // }
 
+        // операции у обращения еще есть -> рано освобождать место
         assignment.operationIndex = i;
         assignment.startTime = assignment.finishTime;
-        assignment.finishTime = addMinutes(assignment.startTime, 5);
+        assignment.finishTime = addMinutes(assignment.startTime, 5); // такое время только для операции BalanceInquiry
         waiting.operationStatuses[i] = AppealOperationStatus::InProgress;
 
         return;
@@ -234,7 +235,7 @@ void printPendingWorkPlaceReport(BankState& bank) {
     if (!bank.pendingWorkPlaceReport) {
         return;
     }
-    
+
     for (std::size_t i = 0; i < bank.workPlaceStates.size(); ++i) {
         if (bank.activeAssignments[i].appeal) {
             return;

@@ -18,7 +18,23 @@ EnqueueAppealResult AppealQueue::enqueue(
         return EnqueueAppealResult::InvalidAppeal;
     }
 
-    // назначение типа рабочего места на которое посетитель ожидает назначения appeal
+    /* --- ищет первую необработанную операцию (со статусом Pending) --- */ 
+    unsigned long long operationIndex = 0;
+    while (operationIndex < appeal->appeal.operationCount &&
+        appeal->operationStatuses[operationIndex] != AppealOperationStatus::Pending) {
+        ++operationIndex;
+    }
+    if (operationIndex == appeal->appeal.operationCount) {
+        return EnqueueAppealResult::InvalidAppeal;
+    }
+    /* ------------------------------------------------------------------ */ 
+
+    // проверка типа найденной необработанной операции
+    if (parseOperationType(appeal->appeal.operations[operationIndex].text) != OperationType::BalanceInquiry) {
+        return EnqueueAppealResult::UnsupportedOperation;
+    }
+
+    // определить тип рабочего места по типу клиента
     WorkPlaceType requiredWorkPlace;
     switch (clientType) {
         case ClientType::IndividualClient:
@@ -33,22 +49,6 @@ EnqueueAppealResult AppealQueue::enqueue(
             return EnqueueAppealResult::UnsupportedClient;
         default:
             return EnqueueAppealResult::UnsupportedClient;
-    }
-
-    /* --- ищет первую необработанную операцию (со статусом Pending) --- */ 
-    unsigned long long operationIndex = 0;
-    while (operationIndex < appeal->appeal.operationCount &&
-        appeal->operationStatuses[operationIndex] != AppealOperationStatus::Pending) {
-        ++operationIndex;
-    }
-    if (operationIndex == appeal->appeal.operationCount) {
-        return EnqueueAppealResult::InvalidAppeal;
-    }
-    /* ------------------------------------------------------------------ */ 
-
-    // проверка типа найденной необработанной операции (что он существует)
-    if (parseOperationType(appeal->appeal.operations[operationIndex].text) != OperationType::BalanceInquiry) {
-        return EnqueueAppealResult::UnsupportedOperation;
     }
 
     // заполняю запись в очереди личных обращений
