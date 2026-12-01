@@ -52,9 +52,10 @@ EnqueueAppealResult AppealQueue::enqueue(
     }
 
     // заполняю запись в очереди личных обращений
-    entries_[size_].appeal = std::move(appeal);
-    entries_[size_].requiredWorkPlace = requiredWorkPlace;
-    entries_[size_].operationIndex = operationIndex;
+    const std::size_t tail = (head_ + size_) % capacity;
+    entries_[tail].appeal = std::move(appeal);
+    entries_[tail].requiredWorkPlace = requiredWorkPlace;
+    entries_[tail].operationIndex = operationIndex;
     ++size_;
 
     return EnqueueAppealResult::Success;
@@ -68,8 +69,9 @@ WorkPlaceAssignment AppealQueue::assignNext(WorkPlaceState& workPlace) {
 
     // обход очереди личных сообщений по size_
     for (std::size_t i = 0; i < size_; ++i) {
+        const std::size_t entryIndex = (head_ + i) % capacity;
         // сравнение типа рабочего места нужного обращению и данному аргументом
-        if (entries_[i].requiredWorkPlace != workPlace.type) {
+        if (entries_[entryIndex].requiredWorkPlace != workPlace.type) {
             continue;
         }
 
@@ -82,12 +84,12 @@ WorkPlaceAssignment AppealQueue::assignNext(WorkPlaceState& workPlace) {
         */
         WorkPlaceAssignment assignment;
         assignment.workPlace = &workPlace;
-        assignment.appeal = std::move(entries_[i].appeal);
-        assignment.operationIndex = entries_[i].operationIndex;
+        assignment.appeal = std::move(entries_[entryIndex].appeal);
+        assignment.operationIndex = entries_[entryIndex].operationIndex;
 
         // остальные записи массива сдвигаются чтобы убрать из очереди назначенного посетителя
         for (std::size_t j = i + 1; j < size_; ++j) {
-            entries_[j - 1] = std::move(entries_[j]);
+            entries_[(head_ + j - 1) % capacity] = std::move(entries_[(head_ + j) % capacity]);
         }
         --size_;
 
@@ -99,6 +101,16 @@ WorkPlaceAssignment AppealQueue::assignNext(WorkPlaceState& workPlace) {
     }
 
     return {};
+}
+
+std::unique_ptr<PersonalAppealState> AppealQueue::takeNext() {
+    if (size_ == 0) return nullptr;
+
+    std::unique_ptr<PersonalAppealState> appeal = std::move(entries_[head_].appeal);
+    head_ = (head_ + 1) % capacity;
+    --size_;
+
+    return appeal;
 }
 
 std::size_t AppealQueue::size() const {

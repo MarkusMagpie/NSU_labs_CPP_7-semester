@@ -170,7 +170,7 @@ bool nextServiceFinish(const BankState& bank, DateTime& finishTime, std::size_t&
     return found;
 }
 
-// завершить одну услугу
+// завершить одну услугу - выбирается обработчик операции
 // index - номер элемента в bank.activeAssignments который вернул nextServiceFinish()
 void completeService(BankState& bank, std::size_t index) {
     WorkPlaceAssignment& assignment = bank.activeAssignments[index];
@@ -297,6 +297,23 @@ void enqueuePersonalAppeal(BankState& bank, Event& event) {
     */
     assignWaitingAppeals(bank, event.timestamp);
 }
+
+// в 19:00 отказать посетителям которые все еще ожидают обслуживания (ОЖИДАЮТ != ОБСЛУЖИВАЮТСЯ)
+void rejectWaitingAppeals(BankState& bank, DateTime closingTime) {
+    // пока есть ожидающие обращения из очереди чтобы их забрать (не назначая места обработки) писать всех их операциям статус Rejected
+    while (auto appeal = bank.appealQueue.takeNext()) {
+        for (unsigned long long i = 0; i < appeal->appeal.operationCount; ++i) {
+            if (appeal->operationStatuses[i] == AppealOperationStatus::Pending) {
+                appeal->operationStatuses[i] = AppealOperationStatus::Rejected;
+            }
+        }
+
+        appeal->status = AppealStatus::Finished; // <- статус обращения
+
+        std::printf("%llu # %llu:%llu # Bank is closing at 19:00\n", 
+            closingTime.date, closingTime.time.hour, closingTime.time.minute);
+    }
+}
 } // namespace
 
 
@@ -306,6 +323,7 @@ void processEvent(BankState& bank, Event& event) {
         throw std::invalid_argument("Указано некорректное время события");
     }
 
+    /* ----------------------------------------------------------------------------------------------------- */
     // определить время до которого нужно продвинуть обслуживание
     DateTime effectiveTime = event.timestamp;
     if (event.type == EventType::StartOfBankDay) {
@@ -313,7 +331,12 @@ void processEvent(BankState& bank, Event& event) {
     } else if (event.type == EventType::EndOfBankDay) {
         effectiveTime.time = Time{19, 0};
     }
+    /*
+    перед обработкой нового события завершить услуги время окончания которых наступило <= effectiveTime; 
+        только потом обрабатывать новое событие
+    */
     advanceServices(bank, effectiveTime);
+    /* ----------------------------------------------------------------------------------------------------- */
 
     switch (event.type) {
         case EventType::StartOfBankDay:
@@ -341,6 +364,9 @@ void processEvent(BankState& bank, Event& event) {
             };
             bank.bankDayEnded = true;
 
+            // отказ посетителям которые еще ожидают обслуживания
+            rejectWaitingAppeals(bank, bank.bankDayEnd);
+
             // начисление процентов по кредитам в пользу лицевого счета банка в валюте кредита
             chargeDailyCreditInterest(bank, bank.bankDayEnd);
 
@@ -350,13 +376,15 @@ void processEvent(BankState& bank, Event& event) {
             // начисление процентов по вкладам от минимального остатка за день
             payDailyMinInterest(bank, bank.bankDayEnd);
 
-            // TODO: обработка еще оставшихся клиентов, статистика по рабочим местам
+            // TODO: оставшиеся услуги обслуживаемых клиентов и статистика по рабочим местам
 
             return;
 
         case EventType::PersonalAppeal:
             if (event.timestamp.time.hour < 8 || event.timestamp.time.hour >= 19 || bank.bankDayEnded) {
-                throw std::runtime_error("Обработка обращений вне рабочего времени пока не реализована");
+                std::printf("%llu # %llu:%llu # Bank closed until 8:00\n", 
+                    event.timestamp.date, event.timestamp.time.hour, event.timestamp.time.minute);
+                return;
             }
 
             enqueuePersonalAppeal(bank, event);

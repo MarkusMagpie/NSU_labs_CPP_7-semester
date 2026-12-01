@@ -32,6 +32,7 @@ private:
         unsigned long long operationIndex = 0; // индекс ожидающей операции в массиве операций обращения
     };
     std::unique_ptr<Entry[]> entries_;
+    std::size_t head_ = 0; // индекс первого ожидающего обращения
     std::size_t size_ = 0;
 public:
     static constexpr std::size_t capacity = 1e5;
@@ -42,5 +43,7 @@ public:
     EnqueueAppealResult enqueue(std::unique_ptr<PersonalAppealState>& appeal, ClientType clientType); 
     // забрать первое подходящее ожидающее личное обращение из очереди и назначить ему свободное рабочее место
     WorkPlaceAssignment assignNext(WorkPlaceState& workPlace);
+    // забрать первое ожидающее обращение без назначения рабочего места
+    std::unique_ptr<PersonalAppealState> takeNext();
     std::size_t size() const;
 };
