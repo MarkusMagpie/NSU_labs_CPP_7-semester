@@ -190,9 +190,19 @@ void completeService(BankState& bank, std::size_t index) {
             if (client == nullptr) {
                 throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
             }
-            
+
             requestDebitCard(bank, client->id, operation, assignment.finishTime);
             success = true;
+            break;
+        }
+        case OperationType::GetDebitCard: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+
+            // обработка операции "Получение дебетовой карты"
+            success = getDebitCard(bank, client->id, operation, waiting.arrivalTime, assignment.finishTime);
             break;
         }
         case OperationType::CreateAccount:
@@ -203,7 +213,6 @@ void completeService(BankState& bank, std::size_t index) {
         case OperationType::RequestCreditCard:
         case OperationType::GetCreditCard:
         case OperationType::MakeDeposit:
-        case OperationType::GetDebitCard:
         case OperationType::CurrencyExchange:
             throw std::runtime_error(std::string("Операция пока не реализована: ") + operation);
     }

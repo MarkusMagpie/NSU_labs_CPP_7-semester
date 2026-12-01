@@ -40,6 +40,7 @@ struct DebitCardApplication {
     Currency currency;
     DepositType depositType;
     DateTime submittedAt;
+    bool issued = false; // по этой заявке карта уже выдана?
 };
 
 struct ClientAccount {
