@@ -34,6 +34,14 @@ struct Client {
     ClientType type; // Тип клиента
 };
 
+// заявка для последующего получения дебетовой карты
+struct DebitCardApplication {
+    unsigned long long clientId;
+    Currency currency;
+    DepositType depositType;
+    DateTime submittedAt;
+};
+
 struct ClientAccount {
     unsigned long long clientId; // Индивидуальный номер клиента
     unsigned long long accountId; // Уникальный номер счета

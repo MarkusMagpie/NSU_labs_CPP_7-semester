@@ -30,7 +30,9 @@ EnqueueAppealResult AppealQueue::enqueue(
     /* ------------------------------------------------------------------ */ 
 
     // проверка типа найденной необработанной операции
-    if (parseOperationType(appeal->appeal.operations[operationIndex].text) != OperationType::BalanceInquiry) {
+    const OperationType operationType = parseOperationType(appeal->appeal.operations[operationIndex].text);
+    if (operationType != OperationType::BalanceInquiry && 
+        operationType != OperationType::RequestDebitCard) {
         return EnqueueAppealResult::UnsupportedOperation;
     }
 

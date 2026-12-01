@@ -18,3 +18,5 @@ enum class OperationType {
 
 // определить тип по названию до '#'
 OperationType parseOperationType(const char* operation);
+// длительность услуг в минутах
+unsigned long long operationDurationMinutes(OperationType type);

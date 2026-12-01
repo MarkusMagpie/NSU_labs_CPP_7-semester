@@ -42,3 +42,12 @@ OperationType parseOperationType(const char* operation) {
 
     throw std::runtime_error(std::string("Нераспознанная операция: ") + operation);
 }
+
+unsigned long long operationDurationMinutes(OperationType type) {
+    switch (type) {
+        case OperationType::BalanceInquiry: return 5;
+        case OperationType::RequestDebitCard: return 10;
+        
+        default: throw std::runtime_error("Длительность операции пока не реализована");
+    }
+}

@@ -6,6 +6,7 @@
 
 #include <types/DateTime.hpp>
 #include <bank/BalanceInquiry.hpp>
+#include <bank/DebitCardApplication.hpp>
 #include <bank/DailyCreditInterest.hpp>
 #include <bank/DailyDepositInterest.hpp>
 #include <events/EventProcessor.hpp>
@@ -131,13 +132,12 @@ void assignWaitingAppeals(BankState& bank, DateTime startTime) {
             throw std::logic_error("У свободного рабочего места осталось активное обращение");
         }
 
-        const DateTime finishTime = addMinutes(startTime, 5);
-        
         // assignNext() ищет первое ожидающее обращение (appeal) которому подходит тип workPlace если оно свободно
         WorkPlaceAssignment assignment = bank.appealQueue.assignNext(*workPlace);
         if (assignment.appeal) {
+            const char* operation = assignment.appeal->appeal.operations[assignment.operationIndex].text;
             assignment.startTime = startTime;
-            assignment.finishTime = finishTime;
+            assignment.finishTime = addMinutes(startTime, operationDurationMinutes(parseOperationType(operation)));
             bank.activeAssignments[i] = std::move(assignment);
         }
     }
@@ -185,6 +185,16 @@ void completeService(BankState& bank, std::size_t index) {
             // обработка услуги/операции "Узнать баланс счета accountId"
             success = processBalanceInquiry(bank, waiting.appeal, operation, assignment.finishTime);
             break;
+        case OperationType::RequestDebitCard: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+            
+            requestDebitCard(bank, client->id, operation, assignment.finishTime);
+            success = true;
+            break;
+        }
         case OperationType::CreateAccount:
         case OperationType::CloseAccount:
         case OperationType::WithdrawFunds:
@@ -193,7 +203,6 @@ void completeService(BankState& bank, std::size_t index) {
         case OperationType::RequestCreditCard:
         case OperationType::GetCreditCard:
         case OperationType::MakeDeposit:
-        case OperationType::RequestDebitCard:
         case OperationType::GetDebitCard:
         case OperationType::CurrencyExchange:
             throw std::runtime_error(std::string("Операция пока не реализована: ") + operation);
@@ -214,10 +223,13 @@ void completeService(BankState& bank, std::size_t index) {
         //     throw std::runtime_error(std::string("Операция пока не реализована: ") + nextOperation);
         // }
 
+        const OperationType nextType = parseOperationType(nextOperation);
+        const unsigned long long duration = operationDurationMinutes(nextType);
+
         // операции у обращения еще есть -> рано освобождать место
         assignment.operationIndex = i;
         assignment.startTime = assignment.finishTime;
-        assignment.finishTime = addMinutes(assignment.startTime, 5); // такое время только для операции BalanceInquiry
+        assignment.finishTime = addMinutes(assignment.startTime, duration); // длительность зависит от операции
         waiting.operationStatuses[i] = AppealOperationStatus::InProgress;
 
         return;

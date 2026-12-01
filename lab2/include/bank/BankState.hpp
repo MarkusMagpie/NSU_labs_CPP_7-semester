@@ -21,6 +21,7 @@ struct BankState {
     DepositTable deposits;
     CreditTable credits;
     ClientTable clients;
+    Table<DebitCardApplication> debitCardApplications; // заявки на дебетовые карты
     ClientAccountTable clientAccounts;
     BankAccountTable bankAccounts;
     ClientCreditTable clientCredits;
