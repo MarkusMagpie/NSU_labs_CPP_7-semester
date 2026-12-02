@@ -8,6 +8,7 @@
 #include <bank/BalanceInquiry.hpp>
 #include <bank/AccountOpening.hpp>
 #include <bank/AccountTopUp.hpp>
+#include <bank/AccountWithdrawal.hpp>
 #include <bank/DebitCardApplication.hpp>
 #include <bank/CreditCardApplication.hpp>
 #include <bank/DailyCreditInterest.hpp>
@@ -206,6 +207,14 @@ void completeService(BankState& bank, std::size_t index) {
             success = topUpAccount(bank, client->id, operation, assignment.finishTime);
             break;
         }
+        case OperationType::WithdrawFunds: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+            success = withdrawFunds(bank, client->id, operation, assignment.finishTime);
+            break;
+        }
         case OperationType::RequestDebitCard: {
             const Client* client = findAppealClient(bank, waiting.appeal);
             if (client == nullptr) {
@@ -247,7 +256,6 @@ void completeService(BankState& bank, std::size_t index) {
             break;
         }
         case OperationType::CloseAccount:
-        case OperationType::WithdrawFunds:
         case OperationType::GetLoan:
         case OperationType::MakeDeposit:
         case OperationType::CurrencyExchange:
@@ -281,7 +289,8 @@ void completeService(BankState& bank, std::size_t index) {
 
         // ПЕРЕХОД МЕЖДУ РАБОЧИМИ МЕСТАМИ
         /* --- если следующая услуга требует другого рабочего места -> клиент повторно встает в очередь --- */
-        const WorkPlaceType requiredWorkPlace = nextType == OperationType::TopUpFunds ?
+        const WorkPlaceType requiredWorkPlace = (nextType == OperationType::TopUpFunds ||
+            nextType == OperationType::WithdrawFunds) ?
             WorkPlaceType::CashDesk :
             (client != nullptr && (client->type == ClientType::VipIndividualClient ||
                 client->type == ClientType::VipLegalEntity) ?

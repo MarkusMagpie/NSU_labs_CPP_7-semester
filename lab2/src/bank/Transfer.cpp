@@ -177,3 +177,62 @@ TransferResult depositCash(Account& account, Money amount, DateTime timestamp) {
     
     return TransferResult::Success;
 }
+
+TransferResult withdrawCashWithFee(Account& account, Account& bankAccount,
+    Money amount, Money fee, DateTime timestamp)
+{
+    if (&account == &bankAccount || account.id == bankAccount.id) return TransferResult::SameAccount;
+    if (account.currency != bankAccount.currency) return TransferResult::DifferentCurrencies;
+    if (!isValidTime(timestamp.time)) return TransferResult::InvalidTime;
+
+    MoneyParts amountParts{};
+    MoneyParts feeParts{};
+    Money newAccountBalance;
+    Money newBankBalance;
+    Money afterWithdrawal;
+    try {
+        amountParts = moneyToParts(amount);
+        feeParts = moneyToParts(fee);
+        if (amountParts.negative || 
+            (amountParts.whole == 0 && amountParts.thousandths == 0) ||
+            feeParts.negative || 
+            (feeParts.whole == 0 && feeParts.thousandths == 0)) {
+            return TransferResult::InvalidAmount;
+        }
+
+        const MoneyParts balanceParts = moneyToParts(account.balance);
+        const MoneyParts bankBalanceParts = moneyToParts(bankAccount.balance);
+        
+        // проверка достаточности средств
+        const MoneyParts totalParts = addParts(amountParts, feeParts); // сумма снятия + тариф
+        if (balanceParts.negative || compareMagnitude(balanceParts, totalParts) < 0) {
+            return TransferResult::InsufficientFunds;
+        }
+
+        MoneyParts negativeAmount = amountParts;
+        negativeAmount.negative = true;
+        MoneyParts negativeFee = feeParts;
+        negativeFee.negative = true;
+        afterWithdrawal = fromParts(addParts(balanceParts, negativeAmount)); // баланс клиента после снятия суммы снятия
+        newAccountBalance = fromParts(addParts(moneyToParts(afterWithdrawal), negativeFee)); // баланс клиента после снятия тарифа
+        newBankBalance = fromParts(addParts(bankBalanceParts, feeParts)); // балансу банка добавляется тариф
+    } catch (const std::invalid_argument&) {
+        return TransferResult::AmountOutOfRange;
+    } catch (const std::overflow_error&) {
+        return TransferResult::AmountOutOfRange;
+    }
+
+    if (!OrderBook::logWithdrawal(timestamp, account.id, amountParts)) return TransferResult::LogError;
+    if (!OrderBook::logTransfer(timestamp, account.id, bankAccount.id, feeParts)) return TransferResult::LogError;
+
+    // обновление баланса клиента и лицевого счета банка
+    account.balance = newAccountBalance;
+    bankAccount.balance = newBankBalance;
+    if (account.dailyMinBalance && account.balance < *account.dailyMinBalance) {
+        account.dailyMinBalance = account.balance;
+    }
+    if (bankAccount.dailyMinBalance && bankAccount.balance < *bankAccount.dailyMinBalance) {
+        bankAccount.dailyMinBalance = bankAccount.balance;
+    }
+    return TransferResult::Success;
+}

@@ -34,6 +34,7 @@ EnqueueAppealResult AppealQueue::enqueue(
     if (operationType != OperationType::BalanceInquiry &&
         operationType != OperationType::CreateAccount &&
         operationType != OperationType::TopUpFunds &&
+        operationType != OperationType::WithdrawFunds &&
         operationType != OperationType::RequestDebitCard &&
         operationType != OperationType::GetDebitCard &&
         operationType != OperationType::RequestCreditCard &&
@@ -65,7 +66,7 @@ EnqueueAppealResult AppealQueue::enqueue(
             return EnqueueAppealResult::UnsupportedClient;
     }
     // операция "Пополнение счёта" обслуживается в кассе (для всех типов клиентов)
-    if (operationType == OperationType::TopUpFunds) {
+    if (operationType == OperationType::TopUpFunds || operationType == OperationType::WithdrawFunds) {
         requiredWorkPlace = WorkPlaceType::CashDesk;
     }
 

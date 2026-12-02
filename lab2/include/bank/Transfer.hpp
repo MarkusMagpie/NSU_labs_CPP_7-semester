@@ -34,3 +34,12 @@ TransferResult transfer(Account& from, Account& to, Money amount, DateTime times
 
 // зачислить наличные на счет и записать пополнение в журнал
 TransferResult depositCash(Account& account, Money amount, DateTime timestamp);
+
+// снять наличные и перевести тариф на лицевой счет банка
+/*
+1 cчет клиента -> наличные клиенту
+2 cчет клиента -> лицевой счет банка (тариф)
+*/
+TransferResult withdrawCashWithFee(Account& account, Account& bankAccount,
+    Money amount, Money fee, 
+    DateTime timestamp);
