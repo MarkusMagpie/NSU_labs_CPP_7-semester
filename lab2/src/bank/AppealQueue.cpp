@@ -32,6 +32,7 @@ EnqueueAppealResult AppealQueue::enqueue(
     // проверка типа найденной необработанной операции
     const OperationType operationType = parseOperationType(appeal->appeal.operations[operationIndex].text);
     if (operationType != OperationType::BalanceInquiry &&
+        operationType != OperationType::CreateAccount &&
         operationType != OperationType::RequestDebitCard &&
         operationType != OperationType::GetDebitCard &&
         operationType != OperationType::RequestCreditCard &&

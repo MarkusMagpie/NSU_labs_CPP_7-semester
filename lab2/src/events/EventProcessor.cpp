@@ -6,6 +6,7 @@
 
 #include <types/DateTime.hpp>
 #include <bank/BalanceInquiry.hpp>
+#include <bank/AccountOpening.hpp>
 #include <bank/DebitCardApplication.hpp>
 #include <bank/CreditCardApplication.hpp>
 #include <bank/DailyCreditInterest.hpp>
@@ -186,6 +187,15 @@ void completeService(BankState& bank, std::size_t index) {
             // обработка услуги/операции "Узнать баланс счета accountId"
             success = processBalanceInquiry(bank, waiting.appeal, operation, assignment.finishTime);
             break;
+        case OperationType::CreateAccount: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+            
+            success = createAccount(bank, client->id, operation, assignment.finishTime);
+            break;
+        }
         case OperationType::RequestDebitCard: {
             const Client* client = findAppealClient(bank, waiting.appeal);
             if (client == nullptr) {
@@ -226,7 +236,6 @@ void completeService(BankState& bank, std::size_t index) {
             success = getCreditCard(bank, client->id, operation, waiting.arrivalTime, assignment.finishTime);
             break;
         }
-        case OperationType::CreateAccount:
         case OperationType::CloseAccount:
         case OperationType::WithdrawFunds:
         case OperationType::TopUpFunds:

@@ -46,6 +46,7 @@ OperationType parseOperationType(const char* operation) {
 unsigned long long operationDurationMinutes(OperationType type) {
     switch (type) {
         case OperationType::BalanceInquiry: return 5;
+        case OperationType::CreateAccount: return 10;
         case OperationType::RequestDebitCard: return 10;
         case OperationType::GetDebitCard: return 5;
         case OperationType::RequestCreditCard: return 10;
