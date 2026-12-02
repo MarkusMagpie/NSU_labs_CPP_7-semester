@@ -5,6 +5,7 @@
 #include <string>
 
 #include <bank/BankLookup.hpp>
+#include <bank/BankTariffs.hpp>
 #include <bank/DebitCardApplication.hpp>
 #include <bank/Transfer.hpp>
 #include <types/DateTime.hpp>
@@ -196,43 +197,12 @@ bool getDebitCard(BankState& bank,
     }
     /* -----------------------------*/
 
-    // строки: RUB, YUAN, USD, EUR; столбцы: обычный/VIP клиент, физлицо/юрлицо
-    /*
-    Максимальное количество счетов, которые может иметь открытыми клиент банка, включая счета займов,
-        счета кредитных карт, счета дебетовых карт, счета вкладов и обычные счета
-    */
-    static constexpr unsigned long long accountLimits[4][4] = {
-        {3, 5, 10, 25}, 
-        {1, 5, 5, 15}, 
-        {1, 3, 5, 10}, 
-        {1, 3, 5, 10}
-    };
-    // тарифы из операции "открытие счета"
-    static constexpr Money openingFees[4][4] = {
-        {10000, 4000, 25000, 15000}, 
-        {2000, 1000, 5000, 2000},
-        {100, 50, 200, 100}, 
-        {100, 50, 200, 100}
-    };
-    static constexpr double remainingRates[4][4] = {
-        {3.9, 5.3, 4.2, 6.2}, 
-        {2.1, 2.5, 3.2, 4.9},
-        {0.7, 1.0, 1.7, 2.1}, 
-        {0.74, 0.9, 1.4, 1.95}
-    };
-    static constexpr double minimumRates[4][4] = {
-        {4.5, 5.7, 5.1, 6.7}, 
-        {2.4, 3.1, 3.7, 5.1},
-        {0.9, 1.2, 1.9, 2.3}, 
-        {0.83, 1.15, 1.6, 2.3}
-    };
-
     /*
     В случае превышения количества счетов в операциях “Открытие счета”, “Получение займа”, “Получение
         кредитной карты”, “Открытие вклада”, “Получение дебетовой карты” требуется отказать клиенту с
         формулировкой “Ошибка клиента” (Client error. Active account limit reached).
     */
-    if (countClientAccounts(bank, clientId, currency) >= accountLimits[currencyRow][clientIndex]) {
+    if (countClientAccounts(bank, clientId, currency) >= BankTariffs::accountLimits[currencyRow][clientIndex]) {
         printRefusal(operationTime, "Client error. Active account limit reached");
         return false;
     }
@@ -257,7 +227,8 @@ bool getDebitCard(BankState& bank,
     account.dailyMinBalance = account.balance;
     // 2 - вклад
     Deposit deposit{depositId,
-        minimum ? minimumRates[currencyRow][clientIndex] : remainingRates[currencyRow][clientIndex],
+        minimum ? BankTariffs::debitCardMinimumRates[currencyRow][clientIndex] :
+                  BankTariffs::debitCardRemainingRates[currencyRow][clientIndex],
         depositType, 
         operationTime.date, 
         0};
@@ -266,7 +237,7 @@ bool getDebitCard(BankState& bank,
 
     // списание тарифа с начального нулевого счета карты на лицевой счет банка
     const TransferResult result = transfer(account, *bankAccount, 
-        openingFees[currencyRow][clientIndex],
+        BankTariffs::openingFees[currencyRow][clientIndex],
         operationTime, 
         OverdraftPolicy::Allow);
     if (result != TransferResult::Success) {

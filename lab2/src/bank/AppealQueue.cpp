@@ -34,12 +34,15 @@ EnqueueAppealResult AppealQueue::enqueue(
     if (operationType != OperationType::BalanceInquiry &&
         operationType != OperationType::RequestDebitCard &&
         operationType != OperationType::GetDebitCard &&
-        operationType != OperationType::RequestCreditCard) {
+        operationType != OperationType::RequestCreditCard &&
+        operationType != OperationType::GetCreditCard) {
         return EnqueueAppealResult::UnsupportedOperation;
     }
 
     // см. таблицу стр. 16 - юр лицам услуга "Заявка на кредитную карту" не оказывается
-    if (operationType == OperationType::RequestCreditCard && clientType == ClientType::LegalEntity) {
+    // получение кредитной карты для обычного юрлица также недоступно
+    if ((operationType == OperationType::RequestCreditCard || operationType == OperationType::GetCreditCard) &&
+        clientType == ClientType::LegalEntity) {
         return EnqueueAppealResult::UnsupportedClient;
     }
 

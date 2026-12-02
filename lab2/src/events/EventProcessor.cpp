@@ -216,12 +216,21 @@ void completeService(BankState& bank, std::size_t index) {
             success = getDebitCard(bank, client->id, operation, waiting.arrivalTime, assignment.finishTime);
             break;
         }
+        case OperationType::GetCreditCard: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+
+            // обработка операции "Получение кредитной карты"
+            success = getCreditCard(bank, client->id, operation, waiting.arrivalTime, assignment.finishTime);
+            break;
+        }
         case OperationType::CreateAccount:
         case OperationType::CloseAccount:
         case OperationType::WithdrawFunds:
         case OperationType::TopUpFunds:
         case OperationType::GetLoan:
-        case OperationType::GetCreditCard:
         case OperationType::MakeDeposit:
         case OperationType::CurrencyExchange:
             throw std::runtime_error(std::string("Операция пока не реализована: ") + operation);
@@ -241,8 +250,9 @@ void completeService(BankState& bank, std::size_t index) {
 
         const OperationType nextType = parseOperationType(nextOperation);
         // см. таблицу стр. 16 - юр лицам услуга "Заявка на кредитную карту" не оказывается
+        // получение кредитной карты для обычного юрлица также недоступно
         const Client* client = findAppealClient(bank, waiting.appeal);
-        if (nextType == OperationType::RequestCreditCard && 
+        if ((nextType == OperationType::RequestCreditCard || nextType == OperationType::GetCreditCard) &&
             client != nullptr &&
             client->type == ClientType::LegalEntity) {
             waiting.operationStatuses[i] = AppealOperationStatus::Rejected;
@@ -335,7 +345,8 @@ void enqueuePersonalAppeal(BankState& bank, Event& event) {
     
     // недоступная первая услуга не должна прерывать остальные услуги обращения
     for (unsigned long long i = 0; i < appeal->appeal.operationCount; ++i) {
-        if (parseOperationType(appeal->appeal.operations[i].text) != OperationType::RequestCreditCard ||
+        const OperationType type = parseOperationType(appeal->appeal.operations[i].text);
+        if ((type != OperationType::RequestCreditCard && type != OperationType::GetCreditCard) ||
             client->type != ClientType::LegalEntity) {
             break;
         }

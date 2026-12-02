@@ -50,7 +50,7 @@ struct CreditCardApplication {
     CreditType creditType;
     Money creditAmount;
     DateTime submittedAt;
-    bool issued = false;
+    bool issued = false; // по этой заявке карта уже выдана?
 };
 
 struct ClientAccount {
