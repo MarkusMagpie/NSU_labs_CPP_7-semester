@@ -1,0 +1,21 @@
+Accounts 1
+900 # debit # 200000.000 # RUB
+Debits 0
+Credits 0
+Clients 1
+1 # Alice # Individual Client
+Client Debit 0
+Bank Accounts 1
+900
+Client Credit 0
+Work Places 2
+Client Manager # 1
+Cash Desk # 1
+Exchange Rates 0
+1 # 8:00 # Start of Bank Day
+1 # 10:00 # Personal Appeal # Alice # Individual # 4
+Create Account # RUB
+Top-up Founds # 1 # 20000.000
+Withdraw Funds # 1 # 5000.000
+Balance Inquiry # 1
+1 # 19:00 # End of Bank Day
