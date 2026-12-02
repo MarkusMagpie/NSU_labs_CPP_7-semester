@@ -7,6 +7,7 @@
 #include <types/DateTime.hpp>
 #include <bank/BalanceInquiry.hpp>
 #include <bank/AccountOpening.hpp>
+#include <bank/AccountTopUp.hpp>
 #include <bank/DebitCardApplication.hpp>
 #include <bank/CreditCardApplication.hpp>
 #include <bank/DailyCreditInterest.hpp>
@@ -196,6 +197,15 @@ void completeService(BankState& bank, std::size_t index) {
             success = createAccount(bank, client->id, operation, assignment.finishTime);
             break;
         }
+        case OperationType::TopUpFunds: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+
+            success = topUpAccount(bank, client->id, operation, assignment.finishTime);
+            break;
+        }
         case OperationType::RequestDebitCard: {
             const Client* client = findAppealClient(bank, waiting.appeal);
             if (client == nullptr) {
@@ -238,7 +248,6 @@ void completeService(BankState& bank, std::size_t index) {
         }
         case OperationType::CloseAccount:
         case OperationType::WithdrawFunds:
-        case OperationType::TopUpFunds:
         case OperationType::GetLoan:
         case OperationType::MakeDeposit:
         case OperationType::CurrencyExchange:
@@ -269,6 +278,48 @@ void completeService(BankState& bank, std::size_t index) {
                 assignment.finishTime.date, assignment.finishTime.time.hour, assignment.finishTime.time.minute);
             continue;
         }
+
+        // ПЕРЕХОД МЕЖДУ РАБОЧИМИ МЕСТАМИ
+        /* --- если следующая услуга требует другого рабочего места -> клиент повторно встает в очередь --- */
+        const WorkPlaceType requiredWorkPlace = nextType == OperationType::TopUpFunds ?
+            WorkPlaceType::CashDesk :
+            (client != nullptr && (client->type == ClientType::VipIndividualClient ||
+                client->type == ClientType::VipLegalEntity) ?
+                WorkPlaceType::VipClientManager : WorkPlaceType::ClientManager);
+        
+        if (assignment.workPlace->type != requiredWorkPlace) {
+            if (client == nullptr) throw std::runtime_error("Клиент для перехода к другому месту не найден");
+            
+            /*
+            если обслуживание на текущем месте закончилось после закрытия и для следующей операции нужен переход, 
+                то оставшиеся операции помечаются отклоненными
+            */
+            if (assignment.finishTime.time.hour >= 19 || bank.bankDayEnded) {
+                for (unsigned long long j = 0; j < waiting.appeal.operationCount; ++j) {
+                    if (waiting.operationStatuses[j] == AppealOperationStatus::Pending) {
+                        waiting.operationStatuses[j] = AppealOperationStatus::Rejected;
+                    }
+                }
+                std::printf("%llu # %llu:%llu # Bank is closing at 19:00\n",
+                    assignment.finishTime.date, assignment.finishTime.time.hour, assignment.finishTime.time.minute);
+                break;
+            }
+
+            // повторная постановка в очередь
+            waiting.status = AppealStatus::Waiting;
+            const EnqueueAppealResult result = bank.appealQueue.enqueue(assignment.appeal, client->type);
+
+            if (result != EnqueueAppealResult::Success) {
+                throw std::runtime_error("Не удалось поставить обращение в очередь другого рабочего места");
+            }
+
+            ++assignment.workPlace->servedToday;
+            assignment.workPlace->busy = false;
+            assignment = WorkPlaceAssignment{};
+            
+            return;
+        }
+        /* ------------------------------------------------------------------------------------------------ */
         const unsigned long long duration = operationDurationMinutes(nextType);
 
         // операции у обращения еще есть -> рано освобождать место

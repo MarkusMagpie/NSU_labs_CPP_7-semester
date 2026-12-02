@@ -132,6 +132,7 @@ bool createAccount(BankState& bank, // состояние банка
     const unsigned long long accountId = nextAvailableId(bank.accounts);
     const unsigned long long depositId = nextAvailableId(bank.deposits);
     Account account{accountId, AccountType::Deposit, 0.0, currency};
+    account.origin = AccountOrigin::CurrentAccount; // происхождение счета для операции "Пополнение счёта"
     account.dailyMinBalance = account.balance;
     Deposit deposit{depositId, 0.0, DepositType::DailyRemaining, operationTime.date, 0};
     ClientAccount clientAccount{clientId, accountId, depositId};

@@ -224,6 +224,7 @@ bool getDebitCard(BankState& bank,
     /* --- подготовка 3 записей --- */
     // 1 - счет карты (начальный)
     Account account{accountId, AccountType::Debit, 0.0, currency};
+    account.origin = AccountOrigin::DebitCard;
     account.dailyMinBalance = account.balance;
     // 2 - вклад
     Deposit deposit{depositId,

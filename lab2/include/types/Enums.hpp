@@ -6,6 +6,16 @@ enum class AccountType {
     Credit
 };
 
+// каким способом был открыт счет (для операции "Пополнение счёта")
+enum class AccountOrigin {
+    Unknown,
+    CurrentAccount,
+    DebitCard,
+    CreditCard,
+    Loan,
+    TermDeposit
+};
+
 enum class Currency {
     RUB,
     YUAN,

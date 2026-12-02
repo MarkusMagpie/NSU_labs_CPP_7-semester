@@ -144,3 +144,36 @@ TransferResult transfer(Account& from, Account& to, Money amount, DateTime times
 
     return TransferResult::Success;
 }
+
+TransferResult depositCash(Account& account, Money amount, DateTime timestamp) {
+    if (!isValidTime(timestamp.time)) return TransferResult::InvalidTime;
+
+    MoneyParts amountParts{};
+    Money newBalance;
+    try {
+        amountParts = moneyToParts(amount);
+        if (amountParts.negative || (amountParts.whole == 0 && amountParts.thousandths == 0)) {
+            return TransferResult::InvalidAmount;
+        }
+
+        newBalance = fromParts(addParts(moneyToParts(account.balance), amountParts));
+    } catch (const std::invalid_argument&) {
+        return TransferResult::AmountOutOfRange;
+    } catch (const std::overflow_error&) {
+        return TransferResult::AmountOutOfRange;
+    }
+
+    /* --- ЛОГ ПОПОЛНЕНИЯ СЧЕТА --- */
+    // пример: "1 # 10:5 # -> 101 # 100.000"
+    if (!OrderBook::logDeposit(timestamp, account.id, amountParts)) {
+        return TransferResult::LogError;
+    }
+    /* ---------------------------- */
+
+    account.balance = newBalance;
+    if (account.dailyMinBalance && account.balance < *account.dailyMinBalance) {
+        account.dailyMinBalance = account.balance;
+    }
+    
+    return TransferResult::Success;
+}

@@ -47,6 +47,7 @@ unsigned long long operationDurationMinutes(OperationType type) {
     switch (type) {
         case OperationType::BalanceInquiry: return 5;
         case OperationType::CreateAccount: return 10;
+        case OperationType::TopUpFunds: return 5;
         case OperationType::RequestDebitCard: return 10;
         case OperationType::GetDebitCard: return 5;
         case OperationType::RequestCreditCard: return 10;

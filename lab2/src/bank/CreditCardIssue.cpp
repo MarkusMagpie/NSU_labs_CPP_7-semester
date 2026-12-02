@@ -188,6 +188,7 @@ bool getCreditCard(BankState& bank,
     const unsigned long long accountId = nextAvailableId(bank.accounts);
     const unsigned long long creditId = nextAvailableId(bank.credits);
     Account account{accountId, AccountType::Credit, 0.0, currency};
+    account.origin = AccountOrigin::CreditCard;
     account.dailyMinBalance = account.balance;
     Credit credit{creditId, BankTariffs::creditCardRates[currencyRow][clientIndex], amount, creditType};
     ClientCredit clientCredit{clientId, accountId, creditId};

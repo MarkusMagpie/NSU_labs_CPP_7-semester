@@ -11,6 +11,7 @@ struct Account {
     Money balance; // Объем средств на счете
     Currency currency; // Валюта счета: RUB; YUAN; USD; EUR
     std::optional<Money> dailyMinBalance = std::nullopt; // минимальный баланс с начала учета за день
+    AccountOrigin origin = AccountOrigin::Unknown; // операция, которой открыт счет
 };
 
 struct Deposit {

@@ -31,3 +31,6 @@ enum class OverdraftPolicy {
  */
 TransferResult transfer(Account& from, Account& to, Money amount, DateTime timestamp,
     OverdraftPolicy overdraft = OverdraftPolicy::Disallow);
+
+// зачислить наличные на счет и записать пополнение в журнал
+TransferResult depositCash(Account& account, Money amount, DateTime timestamp);
