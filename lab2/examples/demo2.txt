@@ -1,0 +1,21 @@
+Accounts 1
+900 # debit # 200000.000 # RUB
+Debits 0
+Credits 0
+Clients 1
+1 # Alice # Individual Client
+Client Debit 0
+Bank Accounts 1
+900
+Client Credit 0
+Work Places 1
+Client Manager # 1
+Exchange Rates 0
+1 # 8:00 # Start of Bank Day
+1 # 10:00 # Personal Appeal # Alice # Individual # 1
+Request Credit Card # RUB # Charged Monthly # 100000.000
+1 # 19:00 # End of Bank Day
+4 # 8:00 # Start of Bank Day
+4 # 10:00 # Personal Appeal # Alice # Individual # 1
+Get Credit Card # RUB # Charged Monthly # 100000.000
+4 # 19:00 # End of Bank Day
