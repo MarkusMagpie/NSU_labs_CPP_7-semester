@@ -43,6 +43,16 @@ struct DebitCardApplication {
     bool issued = false; // по этой заявке карта уже выдана?
 };
 
+// заявка для последующего получения кредитной карты
+struct CreditCardApplication {
+    unsigned long long clientId;
+    Currency currency;
+    CreditType creditType;
+    Money creditAmount;
+    DateTime submittedAt;
+    bool issued = false;
+};
+
 struct ClientAccount {
     unsigned long long clientId; // Индивидуальный номер клиента
     unsigned long long accountId; // Уникальный номер счета

@@ -33,8 +33,14 @@ EnqueueAppealResult AppealQueue::enqueue(
     const OperationType operationType = parseOperationType(appeal->appeal.operations[operationIndex].text);
     if (operationType != OperationType::BalanceInquiry &&
         operationType != OperationType::RequestDebitCard &&
-        operationType != OperationType::GetDebitCard) {
+        operationType != OperationType::GetDebitCard &&
+        operationType != OperationType::RequestCreditCard) {
         return EnqueueAppealResult::UnsupportedOperation;
+    }
+
+    // см. таблицу стр. 16 - юр лицам услуга "Заявка на кредитную карту" не оказывается
+    if (operationType == OperationType::RequestCreditCard && clientType == ClientType::LegalEntity) {
+        return EnqueueAppealResult::UnsupportedClient;
     }
 
     // определить тип рабочего места по типу клиента

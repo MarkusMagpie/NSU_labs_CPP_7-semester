@@ -48,6 +48,7 @@ unsigned long long operationDurationMinutes(OperationType type) {
         case OperationType::BalanceInquiry: return 5;
         case OperationType::RequestDebitCard: return 10;
         case OperationType::GetDebitCard: return 5;
+        case OperationType::RequestCreditCard: return 10;
         
         default: throw std::runtime_error("Длительность операции пока не реализована");
     }

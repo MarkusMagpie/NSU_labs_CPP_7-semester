@@ -7,6 +7,7 @@
 #include <types/DateTime.hpp>
 #include <bank/BalanceInquiry.hpp>
 #include <bank/DebitCardApplication.hpp>
+#include <bank/CreditCardApplication.hpp>
 #include <bank/DailyCreditInterest.hpp>
 #include <bank/DailyDepositInterest.hpp>
 #include <events/EventProcessor.hpp>
@@ -195,6 +196,16 @@ void completeService(BankState& bank, std::size_t index) {
             success = true;
             break;
         }
+        case OperationType::RequestCreditCard: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+
+            requestCreditCard(bank, client->id, operation, assignment.finishTime);
+            success = true;
+            break;
+        }
         case OperationType::GetDebitCard: {
             const Client* client = findAppealClient(bank, waiting.appeal);
             if (client == nullptr) {
@@ -210,7 +221,6 @@ void completeService(BankState& bank, std::size_t index) {
         case OperationType::WithdrawFunds:
         case OperationType::TopUpFunds:
         case OperationType::GetLoan:
-        case OperationType::RequestCreditCard:
         case OperationType::GetCreditCard:
         case OperationType::MakeDeposit:
         case OperationType::CurrencyExchange:
@@ -228,11 +238,18 @@ void completeService(BankState& bank, std::size_t index) {
         }
 
         const char* nextOperation = waiting.appeal.operations[i].text;
-        // if (parseOperationType(nextOperation) != OperationType::BalanceInquiry) {
-        //     throw std::runtime_error(std::string("Операция пока не реализована: ") + nextOperation);
-        // }
 
         const OperationType nextType = parseOperationType(nextOperation);
+        // см. таблицу стр. 16 - юр лицам услуга "Заявка на кредитную карту" не оказывается
+        const Client* client = findAppealClient(bank, waiting.appeal);
+        if (nextType == OperationType::RequestCreditCard && 
+            client != nullptr &&
+            client->type == ClientType::LegalEntity) {
+            waiting.operationStatuses[i] = AppealOperationStatus::Rejected;
+            std::printf("%llu # %llu:%llu # Service not available\n",
+                assignment.finishTime.date, assignment.finishTime.time.hour, assignment.finishTime.time.minute);
+            continue;
+        }
         const unsigned long long duration = operationDurationMinutes(nextType);
 
         // операции у обращения еще есть -> рано освобождать место
@@ -315,6 +332,23 @@ void enqueuePersonalAppeal(BankState& bank, Event& event) {
 
     // создан объект личного обращения для очереди
     auto appeal = std::make_unique<PersonalAppealState>(event.timestamp, std::move(event.personalAppeal));
+    
+    // недоступная первая услуга не должна прерывать остальные услуги обращения
+    for (unsigned long long i = 0; i < appeal->appeal.operationCount; ++i) {
+        if (parseOperationType(appeal->appeal.operations[i].text) != OperationType::RequestCreditCard ||
+            client->type != ClientType::LegalEntity) {
+            break;
+        }
+
+        // теперь внутри цикла обрабатывается только случай недоступной услуги
+
+        appeal->operationStatuses[i] = AppealOperationStatus::Rejected;
+        std::printf("%llu # %llu:%llu # Service not available\n",
+            event.timestamp.date, event.timestamp.time.hour, event.timestamp.time.minute);
+
+        if (i + 1 == appeal->appeal.operationCount) return;
+    }
+    
     const EnqueueAppealResult result = bank.appealQueue.enqueue(appeal, client->type);
 
     switch (result) {
