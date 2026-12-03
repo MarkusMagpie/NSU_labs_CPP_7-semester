@@ -371,6 +371,13 @@ bool readEvent(Event& event) {
             return true;
         }
 
+        if (std::strncmp(event_name, "End of Bank Semi-Annual period", 100) == 0) {
+            candidate.type = EventType::EndOfBankSemiAnnual;
+            event = std::move(candidate);
+
+            return true;
+        }
+
         // “%llu # %llu:%llu # Personal Appeal # %99[a-zA-Z0-9/_ ] # %99[a-zA-Z0-9/_ ] # %llu”
         /*
             пример:

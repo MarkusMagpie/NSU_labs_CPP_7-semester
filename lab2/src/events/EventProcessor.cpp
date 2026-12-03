@@ -607,11 +607,21 @@ void processEvent(BankState& bank, Event& event) {
             return;
 
         case EventType::EndOfBankQuarter:
-            // Сначала квартальные кредиты, затем вклады на остаток и дневной минимум.
+            // сначала квартальные кредиты, затем вклады на остаток и минимум
             chargePeriodicCreditInterest(bank, event.timestamp, CreditType::Quarterly, 4.0,
                 OverdraftPolicy::Disallow);
             payPeriodicDepositInterest(bank, event.timestamp, DepositType::QuarterlyRemaining, 4.0, false);
             payPeriodicDepositInterest(bank, event.timestamp, DepositType::QuarterlyMin, 4.0, true);
+            
+            return;
+
+        case EventType::EndOfBankSemiAnnual:
+            // сначала полугодовые кредиты, затем вклады на остаток и минимум
+            chargePeriodicCreditInterest(bank, event.timestamp, CreditType::SemiAnnually, 2.0,
+                OverdraftPolicy::Allow);
+            payPeriodicDepositInterest(bank, event.timestamp, DepositType::SemiAnnuallyRemaining, 2.0, false);
+            payPeriodicDepositInterest(bank, event.timestamp, DepositType::SemiAnnuallyMin, 2.0, true);
+            
             return;
 
         case EventType::PersonalAppeal:
