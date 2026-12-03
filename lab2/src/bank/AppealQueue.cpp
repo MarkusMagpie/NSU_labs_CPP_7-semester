@@ -29,20 +29,10 @@ EnqueueAppealResult AppealQueue::enqueue(
     }
     /* ------------------------------------------------------------------ */ 
 
-    // проверка типа найденной необработанной операции
+
+
+    /* ----- проверка типа найденной необработанной операции ----- */
     const OperationType operationType = parseOperationType(appeal->appeal.operations[operationIndex].text);
-    if (operationType != OperationType::BalanceInquiry &&
-        operationType != OperationType::CreateAccount &&
-        operationType != OperationType::CloseAccount &&
-        operationType != OperationType::CurrencyExchange &&
-        operationType != OperationType::TopUpFunds &&
-        operationType != OperationType::WithdrawFunds &&
-        operationType != OperationType::RequestDebitCard &&
-        operationType != OperationType::GetDebitCard &&
-        operationType != OperationType::RequestCreditCard &&
-        operationType != OperationType::GetCreditCard) {
-        return EnqueueAppealResult::UnsupportedOperation;
-    }
 
     // см. таблицу стр. 16 - юр лицам услуга "Заявка на кредитную карту" не оказывается
     // получение кредитной карты для обычного юрлица также недоступно
@@ -77,7 +67,10 @@ EnqueueAppealResult AppealQueue::enqueue(
     if (operationType == OperationType::CurrencyExchange) {
         requiredWorkPlace = WorkPlaceType::CurrencyExchange;
     }
+    /* ----------------------------------------------------------- */ 
 
+
+    
     // заполняю запись в очереди личных обращений
     const std::size_t tail = (head_ + size_) % capacity;
     entries_[tail].appeal = std::move(appeal);
