@@ -1,0 +1,351 @@
+@startuml
+title Лабораторная работа 2 - даиграмма классов
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+hide circle
+
+class BankState <<struct>> {
+    + accounts : AccountTable
+    + clients : ClientTable
+    + deposits : DepositTable
+    + credits : CreditTable
+    + clientAccounts : ClientAccountTable
+    + clientCredits : ClientCreditTable
+    + bankAccounts : BankAccountTable
+    + debitCardApplications : Table<DebitCardApplication>
+    + creditCardApplications : Table<CreditCardApplication>
+    + workPlaces : WorkPlaceTable
+    + workPlaceStates : WorkPlaceStateTable
+    + appealQueue : AppealQueue
+    + activeAssignments : WorkPlaceAssignment[]
+    + exchangeRates : ExchangeRateTable
+    + bankDayStarted : bool
+    + bankDayStart : DateTime
+    + bankDayEnded : bool
+    + bankDayEnd : DateTime
+    + serviceClock : optional<DateTime>
+    + pendingWorkPlaceReport : optional<Date>
+}
+
+package "Шаблон и обёртки таблиц" {
+    class "Table<T>" as TableTemplate <<template>> {
+        - items_ : unique_ptr<T[]>
+        - size_ : size_t = 0
+        {static} + capacity : size_t = 100000
+        + Table()
+        + add(item : const T&) : bool
+        + size() const : size_t
+        + get(index : size_t) : T*
+        + get(index : size_t) const : const T*
+    }
+    class AccountTable {
+        - accounts_ : Table<Account>
+        {static} + capacity : size_t
+        + add(account : const Account&) : bool
+        + findById(id : unsigned long long) : Account*
+        + findById(id : unsigned long long) const : const Account*
+        + get(index : size_t) : Account*
+        + get(index : size_t) const : const Account*
+        + size() const : size_t
+    }
+    class ClientTable {
+        - clients_ : Table<Client>
+        {static} + capacity : size_t
+        + add(client : const Client&) : bool
+        + findById(id : unsigned long long) : Client*
+        + findById(id : unsigned long long) const : const Client*
+        + get(index : size_t) : Client*
+        + get(index : size_t) const : const Client*
+        + size() const : size_t
+    }
+    class DepositTable {
+        - deposits_ : Table<Deposit>
+        {static} + capacity : size_t
+        + add(deposit : const Deposit&) : bool
+        + findById(id : unsigned long long) : Deposit*
+        + findById(id : unsigned long long) const : const Deposit*
+        + get(index : size_t) const : const Deposit*
+        + size() const : size_t
+    }
+    class CreditTable {
+        - credits_ : Table<Credit>
+        {static} + capacity : size_t
+        + add(credit : const Credit&) : bool
+        + findById(id : unsigned long long) : Credit*
+        + findById(id : unsigned long long) const : const Credit*
+        + get(index : size_t) const : const Credit*
+        + size() const : size_t
+    }
+}
+
+package "Экземпляры шаблона Table<T>" {
+    class "Table<Account>" as TAccount <<instantiation>>
+    class "Table<Client>" as TClient <<instantiation>>
+    class "Table<Deposit>" as TDeposit <<instantiation>>
+    class "Table<Credit>" as TCredit <<instantiation>>
+    class "Table<ClientAccount>" as TClientAccount <<instantiation>>
+    class "Table<ClientCredit>" as TClientCredit <<instantiation>>
+    class "Table<BankAccount>" as TBankAccount <<instantiation>>
+    class "Table<DebitCardApplication>" as TDebitApplication <<instantiation>>
+    class "Table<CreditCardApplication>" as TCreditApplication <<instantiation>>
+    class "Table<WorkPlace>" as TWorkPlace <<instantiation>>
+    class "Table<WorkPlaceState>" as TWorkPlaceState <<instantiation>>
+    class "Table<ExchangeRate>" as TExchangeRate <<instantiation>>
+}
+
+note bottom of TClientAccount
+  using ClientAccountTable = Table<ClientAccount>
+  using ClientCreditTable = Table<ClientCredit>
+  using BankAccountTable = Table<BankAccount>
+  using WorkPlaceTable = Table<WorkPlace>
+  using WorkPlaceStateTable = Table<WorkPlaceState>
+  using ExchangeRateTable = Table<ExchangeRate>
+  using не создаёт новый класс.
+end note
+
+package "Основные банковские данные" {
+    class Client <<struct>> {
+        + id : unsigned long long
+        + name : char[100]
+        + type : ClientType
+    }
+    class Account <<struct>> {
+        + id : unsigned long long
+        + type : AccountType
+        + balance : Money
+        + currency : Currency
+        + dailyMinBalance : optional<Money>
+        + origin : AccountOrigin
+        + closed : bool
+    }
+    class Deposit <<struct>> {
+        + id : unsigned long long
+        + annualRate : double
+        + type : DepositType
+        + creationDate : Date
+        + termDays : unsigned long long
+    }
+    class Credit <<struct>> {
+        + id : unsigned long long
+        + annualRate : double
+        + loanAmount : Money
+        + type : CreditType
+    }
+}
+
+package "Таблицы связей банковских данных" {
+    class ClientAccount <<struct>> {
+        + clientId : unsigned long long
+        + accountId : unsigned long long
+        + depositId : unsigned long long
+    }
+    class ClientCredit <<struct>> {
+        + clientId : unsigned long long
+        + accountId : unsigned long long
+        + creditId : unsigned long long
+    }
+    class BankAccount <<struct>> {
+        + accountId : unsigned long long
+    }
+}
+
+package "Заявки и обслуживание" {
+    class DebitCardApplication <<struct>> {
+        + clientId : unsigned long long
+        + currency : Currency
+        + depositType : DepositType
+        + submittedAt : DateTime
+        + issued : bool
+    }
+    class CreditCardApplication <<struct>> {
+        + clientId : unsigned long long
+        + currency : Currency
+        + creditType : CreditType
+        + creditAmount : Money
+        + submittedAt : DateTime
+        + issued : bool
+    }
+    class WorkPlace <<struct>> {
+        + type : WorkPlaceType
+        + count : unsigned long long
+    }
+    class WorkPlaceState <<struct>> {
+        + type : WorkPlaceType
+        + number : unsigned long long
+        + busy : bool
+        + servedToday : unsigned long long
+        + servedThisYear : unsigned long long
+    }
+    class AppealQueue {
+        - entries_ : unique_ptr<Entry[]>
+        - head_ : size_t
+        - size_ : size_t
+        {static} + capacity : size_t = 100000
+        + AppealQueue()
+        + enqueue(appeal : unique_ptr<PersonalAppealState>&, clientType : ClientType) : EnqueueAppealResult
+        + assignNext(workPlace : WorkPlaceState&) : WorkPlaceAssignment
+        + takeNext() : unique_ptr<PersonalAppealState>
+        + size() const : size_t
+    }
+    class "AppealQueue::Entry" as QueueEntry <<struct>> {
+        + appeal : unique_ptr<PersonalAppealState>
+        + requiredWorkPlace : WorkPlaceType
+        + operationIndex : unsigned long long
+    }
+    class WorkPlaceAssignment <<struct>> {
+        + workPlace : WorkPlaceState*
+        + appeal : unique_ptr<PersonalAppealState>
+        + operationIndex : unsigned long long
+        + startTime : DateTime
+        + finishTime : DateTime
+    }
+    class PersonalAppealState <<struct>> {
+        + arrivalTime : DateTime
+        + appeal : PersonalAppealInput
+        + status : AppealStatus
+        + operationStatuses : unique_ptr<AppealOperationStatus[]>
+        + PersonalAppealState(arrival : DateTime, personalAppeal : PersonalAppealInput&&)
+    }
+    class PersonalAppealInput <<struct>> {
+        + name : char[100]
+        + clientKind : char[100]
+        + operationCount : unsigned long long
+        + operations : unique_ptr<AppealOperation[]>
+    }
+    class AppealOperation <<struct>> {
+        + text : char[1024]
+    }
+    class ExchangeRate <<struct>> {
+        + soldCurrency : Currency
+        + boughtCurrency : Currency
+        + rate : double
+    }
+}
+
+package "События и время" {
+    class Time <<struct>> {
+        + hour : unsigned long long
+        + minute : unsigned long long
+    }
+    class DateTime <<struct>> {
+        + date : Date
+        + time : Time
+    }
+    class Event <<struct>> {
+        + timestamp : DateTime
+        + type : EventType
+        + personalAppeal : PersonalAppealInput
+    }
+    enum EventType {
+        StartOfBankDay
+        EndOfBankDay
+        EndOfBankMonth
+        EndOfBankQuarter
+        EndOfBankSemiAnnual
+        EndOfBankAnnual
+        PersonalAppeal
+    }
+    enum AppealStatus {
+        Waiting
+        InService
+        Finished
+    }
+    enum AppealOperationStatus {
+        Pending
+        InProgress
+        Completed
+        Rejected
+    }
+}
+
+' BankState содержит обертки либо конкретные типы Table<T>
+BankState *-- AccountTable : accounts
+BankState *-- ClientTable : clients
+BankState *-- DepositTable : deposits
+BankState *-- CreditTable : credits
+BankState *-- TClientAccount : clientAccounts
+BankState *-- TClientCredit : clientCredits
+BankState *-- TBankAccount : bankAccounts
+BankState *-- TDebitApplication : debitCardApplications
+BankState *-- TCreditApplication : creditCardApplications
+BankState *-- TWorkPlace : workPlaces
+BankState *-- TWorkPlaceState : workPlaceStates
+BankState *-- TExchangeRate : exchangeRates
+
+AccountTable *-- TAccount : accounts_
+ClientTable *-- TClient : clients_
+DepositTable *-- TDeposit : deposits_
+CreditTable *-- TCredit : credits_
+
+' Каждый конкретный Table<T> содержит массив элементов соответствующего типа.
+TAccount *-- "0..*" Account : items_
+TClient *-- "0..*" Client : items_
+TDeposit *-- "0..*" Deposit : items_
+TCredit *-- "0..*" Credit : items_
+TClientAccount *-- "0..*" ClientAccount : items_
+TClientCredit *-- "0..*" ClientCredit : items_
+TBankAccount *-- "0..*" BankAccount : items_
+TDebitApplication *-- "0..*" DebitCardApplication : items_
+TCreditApplication *-- "0..*" CreditCardApplication : items_
+TWorkPlace *-- "0..*" WorkPlace : items_
+TWorkPlaceState *-- "0..*" WorkPlaceState : items_
+TExchangeRate *-- "0..*" ExchangeRate : items_
+
+' пунктир к шаблону != наследование; все перечисленные типы получены из Table<T>
+TAccount ..> TableTemplate : T = Account
+TClient ..> TableTemplate : T = Client
+TDeposit ..> TableTemplate : T = Deposit
+TCredit ..> TableTemplate : T = Credit
+TClientAccount ..> TableTemplate : T = ClientAccount
+TClientCredit ..> TableTemplate : T = ClientCredit
+TBankAccount ..> TableTemplate : T = BankAccount
+TDebitApplication ..> TableTemplate : T = DebitCardApplication
+TCreditApplication ..> TableTemplate : T = CreditCardApplication
+TWorkPlace ..> TableTemplate : T = WorkPlace
+TWorkPlaceState ..> TableTemplate : T = WorkPlaceState
+TExchangeRate ..> TableTemplate : T = ExchangeRate
+
+' пунктир - связи по ID
+ClientAccount ..> Client : clientId
+ClientAccount ..> Account : accountId
+ClientAccount ..> Deposit : depositId
+ClientCredit ..> Client : clientId
+ClientCredit ..> Account : accountId
+ClientCredit ..> Credit : creditId
+BankAccount ..> Account : accountId
+DebitCardApplication ..> Client : clientId
+CreditCardApplication ..> Client : clientId
+
+BankState *-- "1" AppealQueue : appealQueue
+BankState *-- "0..*" WorkPlaceAssignment : activeAssignments
+AppealQueue *-- "0..*" QueueEntry : entries_
+QueueEntry *-- "0..1" PersonalAppealState : appeal
+WorkPlaceAssignment *-- "0..1" PersonalAppealState : appeal
+WorkPlaceAssignment --> "0..1" WorkPlaceState : workPlace
+PersonalAppealState *-- "1" PersonalAppealInput : appeal
+PersonalAppealInput *-- "0..*" AppealOperation : operations
+DateTime *-- "1" Time : time
+Event *-- "1" DateTime : timestamp
+Event *-- "1" PersonalAppealInput : personalAppeal
+Event ..> EventType : type
+PersonalAppealState ..> AppealStatus : status
+PersonalAppealState *-- "0..*" AppealOperationStatus : operationStatuses
+
+note bottom of BankState
+  **Кратность у конца связи - сколько объектов может быть связано:**
+  1 - ровно один: PersonalAppealState содержит один PersonalAppealInput.
+  0..1 - ноль или один: Entry хранит не более одного appeal.
+  0..* - ноль или много: в AppealQueue может быть несколько Entry.
+
+  **Виды связей на этой диаграмме:**
+  Ромб (*--) - содержание или владение:
+  BankState содержит AccountTable, а AccountTable - Table<Account>.
+  Сплошная стрелка (-->) - указатель без владения:
+  WorkPlaceAssignment ссылается на WorkPlaceState.
+  Пунктир (..>) - зависимость или связь по идентификатору:
+  ClientAccount хранит accountId, но не содержит объект Account.
+  Пунктир от Table<Account> к Table<T> обозначает применение шаблона, не наследование.
+end note
+
+@enduml
