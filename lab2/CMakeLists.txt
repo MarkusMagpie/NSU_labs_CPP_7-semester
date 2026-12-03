@@ -30,6 +30,7 @@ add_library(bank_core STATIC
     src/bank/AccountWithdrawal.cpp
     src/bank/CurrencyExchange.cpp
     src/bank/LoanIssue.cpp
+    src/bank/TermDeposit.cpp
     src/bank/DebitCardApplication.cpp
     src/bank/CreditCardApplication.cpp
     src/bank/DebitCardIssue.cpp

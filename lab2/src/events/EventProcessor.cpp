@@ -10,6 +10,7 @@
 #include <bank/AccountClosure.hpp>
 #include <bank/CurrencyExchange.hpp>
 #include <bank/LoanIssue.hpp>
+#include <bank/TermDeposit.hpp>
 #include <bank/AccountTopUp.hpp>
 #include <bank/AccountWithdrawal.hpp>
 #include <bank/DebitCardApplication.hpp>
@@ -242,6 +243,15 @@ void completeService(BankState& bank, std::size_t index) {
             success = getLoan(bank, client->id, operation, assignment.finishTime);
             break;
         }
+        case OperationType::MakeDeposit: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+
+            success = makeDeposit(bank, client->id, operation, assignment.finishTime);
+            break;
+        }
         case OperationType::RequestDebitCard: {
             const Client* client = findAppealClient(bank, waiting.appeal);
             if (client == nullptr) {
@@ -282,8 +292,6 @@ void completeService(BankState& bank, std::size_t index) {
             success = getCreditCard(bank, client->id, operation, waiting.arrivalTime, assignment.finishTime);
             break;
         }
-        case OperationType::MakeDeposit:
-            throw std::runtime_error(std::string("Операция пока не реализована: ") + operation);
     }
     // обновление статуса операции
     waiting.operationStatuses[completedIndex] = success ? 
@@ -299,13 +307,12 @@ void completeService(BankState& bank, std::size_t index) {
         const char* nextOperation = waiting.appeal.operations[i].text;
 
         const OperationType nextType = parseOperationType(nextOperation);
-        // см. таблицу стр. 16 - юр лицам услуга "Заявка на кредитную карту" не оказывается
-        // получение кредитной карты для обычного юрлица также недоступно
-        // обмен валюты для юрлица
+        // см. таблицу стр. 16 - юр лицам услуги "Заявка на кредитную карту", получение кредитной карты, обмен валюты, открытие вклада не оказываются
         const Client* client = findAppealClient(bank, waiting.appeal);
         if ((nextType == OperationType::RequestCreditCard || 
             nextType == OperationType::GetCreditCard ||
-            nextType == OperationType::CurrencyExchange) &&
+            nextType == OperationType::CurrencyExchange ||
+            nextType == OperationType::MakeDeposit) &&
             client != nullptr && client->type == ClientType::LegalEntity) 
         {
             waiting.operationStatuses[i] = AppealOperationStatus::Rejected;
@@ -455,8 +462,10 @@ void enqueuePersonalAppeal(BankState& bank, Event& event) {
     // недоступная первая услуга не должна прерывать остальные услуги обращения
     for (unsigned long long i = 0; i < appeal->appeal.operationCount; ++i) {
         const OperationType type = parseOperationType(appeal->appeal.operations[i].text);
-        if ((type != OperationType::RequestCreditCard && type != OperationType::GetCreditCard &&
-             type != OperationType::CurrencyExchange) ||
+        if ((type != OperationType::RequestCreditCard && 
+            type != OperationType::GetCreditCard &&
+            type != OperationType::CurrencyExchange && 
+            type != OperationType::MakeDeposit) ||
             client->type != ClientType::LegalEntity) {
             break;
         }

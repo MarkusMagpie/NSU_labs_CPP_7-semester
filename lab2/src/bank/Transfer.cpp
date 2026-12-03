@@ -231,6 +231,41 @@ TransferResult depositCash(Account& account, Money amount, DateTime timestamp) {
     return TransferResult::Success;
 }
 
+TransferResult withdrawCash(Account& account, Money amount, DateTime timestamp) {
+    if (!isValidTime(timestamp.time)) return TransferResult::InvalidTime;
+    
+    MoneyParts amountParts{};
+    Money newBalance;
+
+    try {
+        amountParts = moneyToParts(amount);
+        if (amountParts.negative || (amountParts.whole == 0 && amountParts.thousandths == 0)) {
+            return TransferResult::InvalidAmount;
+        }
+        const MoneyParts balanceParts = moneyToParts(account.balance);
+        if (balanceParts.negative || compareMagnitude(balanceParts, amountParts) < 0) {
+            return TransferResult::InsufficientFunds;
+        }
+        MoneyParts negativeAmount = amountParts;
+        negativeAmount.negative = true;
+        newBalance = fromParts(addParts(balanceParts, negativeAmount));
+    } catch (const std::invalid_argument&) {
+        return TransferResult::AmountOutOfRange;
+    } catch (const std::overflow_error&) {
+        return TransferResult::AmountOutOfRange;
+    }
+
+    if (!OrderBook::logWithdrawal(timestamp, account.id, amountParts)) return TransferResult::LogError;
+    
+    account.balance = newBalance;
+    
+    if (account.dailyMinBalance && account.balance < *account.dailyMinBalance) {
+        account.dailyMinBalance = account.balance;
+    }
+
+    return TransferResult::Success;
+}
+
 TransferResult issueLoanCash(Account& bankAccount, Money amount, Money fee, DateTime timestamp) {
     if (!isValidTime(timestamp.time)) return TransferResult::InvalidTime;
     MoneyParts amountParts{};

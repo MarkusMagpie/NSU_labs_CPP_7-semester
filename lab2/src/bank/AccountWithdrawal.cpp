@@ -53,6 +53,38 @@ bool withdrawFunds(BankState& bank,
 
     // проверка того какой операцией был создан счет с accountId
     Account* account = bank.accounts.findById(accountId);
+    if (account->origin == AccountOrigin::TermDeposit) {
+        const Deposit* deposit = nullptr;
+        for (std::size_t i = 0; i < bank.clientAccounts.size(); ++i) {
+            const ClientAccount* link = bank.clientAccounts.get(i);
+            if (link->clientId == clientId && link->accountId == accountId) {
+                deposit = bank.deposits.findById(link->depositId);
+                break;
+            }
+        }
+        if (deposit == nullptr) throw std::runtime_error("Не найден срочный вклад для снятия");
+        // Срок считаем по датам; по его истечении снятие не тарифицируется.
+        if (operationTime.date < deposit->creationDate ||
+            operationTime.date - deposit->creationDate < deposit->termDays) {
+            printRefusal(operationTime, "Client error. Deposit not yet matured");
+            return false;
+        }
+        const TransferResult result = withdrawCash(*account, amount, operationTime);
+        if (result == TransferResult::InsufficientFunds) {
+            printRefusal(operationTime, "Client error. Insufficient funds");
+            return false;
+        }
+        if (result != TransferResult::Success) {
+            throw std::runtime_error("Не удалось снять средства вклада, код: " + std::to_string(static_cast<int>(result)));
+        }
+        // После снятия всех средств вклад закрывается автоматически.
+        if (account->balance == 0.0) account->closed = true;
+        std::printf("%llu # %llu:%llu # Funds Withdrawn %llu # ",
+            operationTime.date, operationTime.time.hour, operationTime.time.minute, accountId);
+        printMoney(account->balance);
+        std::printf("\n");
+        return true;
+    }
     if (account->origin != AccountOrigin::CurrentAccount &&
         account->origin != AccountOrigin::DebitCard &&
         account->origin != AccountOrigin::CreditCard) {

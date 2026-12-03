@@ -38,7 +38,8 @@ EnqueueAppealResult AppealQueue::enqueue(
     // получение кредитной карты для обычного юрлица также недоступно
     if ((operationType == OperationType::RequestCreditCard || 
         operationType == OperationType::GetCreditCard ||
-        operationType == OperationType::CurrencyExchange) &&
+        operationType == OperationType::CurrencyExchange ||
+        operationType == OperationType::MakeDeposit) &&
         clientType == ClientType::LegalEntity) {
         return EnqueueAppealResult::UnsupportedClient;
     }
