@@ -9,6 +9,7 @@ struct WorkPlaceState {
     unsigned long long number; // номер места среди мест данного type; начиная с 1
     bool busy = false; // занято ли место (обслуживанием)?
     unsigned long long servedToday = 0; // сколько посетителей завершили обслуживание на этом месте за день?
+    unsigned long long servedThisYear = 0; // сколько посетителей завершили обслуживание на этом месте за год?
 };
 
 using WorkPlaceStateTable = Table<WorkPlaceState>;
@@ -18,3 +19,6 @@ void initializeWorkPlaceStates(const WorkPlaceTable& workPlaces, WorkPlaceStateT
 
 // вывести дневную статистику каждого отдельного рабочего места
 void printWorkPlaceDailyStats(const WorkPlaceStateTable& states, Date date);
+
+// вывести годовую статистику каждого отдельного рабочего места
+void printWorkPlaceAnnualStats(const WorkPlaceStateTable& states, Date date);

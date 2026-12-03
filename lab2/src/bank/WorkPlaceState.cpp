@@ -59,3 +59,14 @@ void printWorkPlaceDailyStats(const WorkPlaceStateTable& states, Date date) {
             workPlace->servedToday);
     }
 }
+
+void printWorkPlaceAnnualStats(const WorkPlaceStateTable& states, Date date) {
+    for (std::size_t i = 0; i < states.size(); ++i) {
+        const WorkPlaceState* workPlace = states.get(i);
+        std::printf("%llu # %s # %llu # %llu\n",
+            date,
+            workPlaceTypeToString(workPlace->type),
+            workPlace->number,
+            workPlace->servedThisYear);
+    }
+}

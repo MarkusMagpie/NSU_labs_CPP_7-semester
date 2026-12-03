@@ -371,6 +371,7 @@ void completeService(BankState& bank, std::size_t index) {
             }
 
             ++assignment.workPlace->servedToday;
+            ++assignment.workPlace->servedThisYear;
             assignment.workPlace->busy = false;
             assignment = WorkPlaceAssignment{};
             
@@ -391,6 +392,7 @@ void completeService(BankState& bank, std::size_t index) {
     // операций больше нет -> освобождает место
     waiting.status = AppealStatus::Finished;
     ++assignment.workPlace->servedToday;
+    ++assignment.workPlace->servedThisYear;
     assignment.workPlace->busy = false;
     assignment = WorkPlaceAssignment{};
 }
@@ -622,6 +624,20 @@ void processEvent(BankState& bank, Event& event) {
             payPeriodicDepositInterest(bank, event.timestamp, DepositType::SemiAnnuallyRemaining, 2.0, false);
             payPeriodicDepositInterest(bank, event.timestamp, DepositType::SemiAnnuallyMin, 2.0, true);
             
+            return;
+
+        case EventType::EndOfBankAnnual:
+            // сначала годовые кредиты, затем вклады на остаток и минимум
+            chargePeriodicCreditInterest(bank, event.timestamp, CreditType::Annually, 1.0,
+                OverdraftPolicy::Allow);
+            payPeriodicDepositInterest(bank, event.timestamp, DepositType::AnnuallyRemaining, 1.0, false);
+            payPeriodicDepositInterest(bank, event.timestamp, DepositType::AnnuallyMin, 1.0, true);
+
+            // в отчете учитываются обслуживания, завершенные к времени события
+            printWorkPlaceAnnualStats(bank.workPlaceStates, event.timestamp.date);
+            for (std::size_t i = 0; i < bank.workPlaceStates.size(); ++i) {
+                bank.workPlaceStates.get(i)->servedThisYear = 0;
+            }
             return;
 
         case EventType::PersonalAppeal:

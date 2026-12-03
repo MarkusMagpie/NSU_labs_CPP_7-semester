@@ -10,6 +10,7 @@ enum class EventType {
     EndOfBankMonth,
     EndOfBankQuarter,
     EndOfBankSemiAnnual,
+    EndOfBankAnnual,
     PersonalAppeal
 };
 
