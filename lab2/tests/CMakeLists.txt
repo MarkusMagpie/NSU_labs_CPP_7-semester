@@ -1,7 +1,7 @@
 # https://github.com/catchorg/Catch2/blob/devel/docs/cmake-integration.md#usage
 add_subdirectory(${CMAKE_SOURCE_DIR}/third_party/Catch2 ${CMAKE_BINARY_DIR}/catch2_build)
 
-add_executable(unit_tests unit_tests.cpp input_reader_test.cpp)
+add_executable(unit_tests unit_tests.cpp input_reader_test.cpp periodic_interest_test.cpp)
 target_link_libraries(unit_tests PRIVATE
     bank_core
     Catch2::Catch2WithMain

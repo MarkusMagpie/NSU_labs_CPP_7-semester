@@ -17,6 +17,7 @@
 #include <bank/CreditCardApplication.hpp>
 #include <bank/DailyCreditInterest.hpp>
 #include <bank/DailyDepositInterest.hpp>
+#include <bank/PeriodicInterest.hpp>
 #include <events/EventProcessor.hpp>
 #include <events/OperationType.hpp>
 
@@ -594,6 +595,14 @@ void processEvent(BankState& bank, Event& event) {
             printPendingWorkPlaceReport(bank);
 
             // TODO: оставшиеся услуги обслуживаемых клиентов при переходе на другое место
+
+            return;
+
+        case EventType::EndOfBankMonth:
+            // cначала все месячные кредиты, затем вклады на остаток и на минимум
+            chargePeriodicCreditInterest(bank, event.timestamp, CreditType::Monthly, 12.0);
+            payPeriodicDepositInterest(bank, event.timestamp, DepositType::MonthlyRemaining, 12.0, false);
+            payPeriodicDepositInterest(bank, event.timestamp, DepositType::MonthlyMin, 12.0, true);
 
             return;
 

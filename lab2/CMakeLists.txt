@@ -37,6 +37,7 @@ add_library(bank_core STATIC
     src/bank/CreditCardIssue.cpp
     src/bank/DailyCreditInterest.cpp
     src/bank/DailyDepositInterest.cpp
+    src/bank/PeriodicInterest.cpp
     src/bank/Interest.cpp
     src/bank/Transfer.cpp
     src/bank/OrderBook.cpp

@@ -7,6 +7,7 @@
 enum class EventType {
     StartOfBankDay,
     EndOfBankDay,
+    EndOfBankMonth,
     PersonalAppeal
 };
 
