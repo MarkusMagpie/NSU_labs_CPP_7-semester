@@ -17,7 +17,7 @@ void checkPeriod(double periodsPerYear) {
 } // namespace
 
 void chargePeriodicCreditInterest(BankState& bank, DateTime timestamp,
-    CreditType type, double periodsPerYear)
+    CreditType type, double periodsPerYear, OverdraftPolicy overdraft)
 {
     checkPeriod(periodsPerYear);
 
@@ -63,7 +63,8 @@ void chargePeriodicCreditInterest(BankState& bank, DateTime timestamp,
         }
         
         // перевод расчитанных процентов банку: кредитный счет клиента -> лицевой счет банка
-        TransferResult result = transfer(*creditAccount, *bankAccount, interest, timestamp, OverdraftPolicy::Allow);
+        TransferResult result = transfer(*creditAccount, *bankAccount, interest, timestamp, overdraft);
+        if (result == TransferResult::InsufficientFunds) throw ClientDefault();
         if (result != TransferResult::Success) {
             throw std::runtime_error("Ошибка начисления процентов по кредиту " + 
                 std::to_string(credit->id) +

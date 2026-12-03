@@ -4,6 +4,7 @@
 
 #include <bank/BankState.hpp>
 #include <bank/DailyDepositInterest.hpp>
+#include <bank/PeriodicInterest.hpp>
 #include <events/EventProcessor.hpp>
 #include <io/InputReader.hpp>
 
@@ -39,6 +40,9 @@ int main() {
         finishPendingServices(bank);
     } catch (const BankDefault&) {
         std::printf("Bank defaulted\n");
+        return EXIT_FAILURE;
+    } catch (const ClientDefault&) {
+        std::printf("Client defaulted\n");
         return EXIT_FAILURE;
     } catch (const std::exception& error) {
         std::fprintf(stderr, "Ошибка чтения: %s\n", error.what());

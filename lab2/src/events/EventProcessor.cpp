@@ -606,6 +606,14 @@ void processEvent(BankState& bank, Event& event) {
 
             return;
 
+        case EventType::EndOfBankQuarter:
+            // Сначала квартальные кредиты, затем вклады на остаток и дневной минимум.
+            chargePeriodicCreditInterest(bank, event.timestamp, CreditType::Quarterly, 4.0,
+                OverdraftPolicy::Disallow);
+            payPeriodicDepositInterest(bank, event.timestamp, DepositType::QuarterlyRemaining, 4.0, false);
+            payPeriodicDepositInterest(bank, event.timestamp, DepositType::QuarterlyMin, 4.0, true);
+            return;
+
         case EventType::PersonalAppeal:
             if (event.timestamp.time.hour < 8 || event.timestamp.time.hour >= 19 || bank.bankDayEnded) {
                 std::printf("%llu # %llu:%llu # Bank closed until 8:00\n", 
