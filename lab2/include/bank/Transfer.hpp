@@ -43,3 +43,15 @@ TransferResult depositCash(Account& account, Money amount, DateTime timestamp);
 TransferResult withdrawCashWithFee(Account& account, Account& bankAccount,
     Money amount, Money fee, 
     DateTime timestamp);
+
+// удержать тариф и выдать остаток при закрытии счета
+/*
+1 удерживает тариф в пользу банка
+2 выдает оставшиеся деньги клиенту
+3 обнуляет баланс закрываемого счета
+*/
+TransferResult settleAccountClosure(Account& account, // закрываемый счет клиента
+    Account& bankAccount, 
+    Money fee, 
+    DateTime timestamp, 
+    Money& payout);

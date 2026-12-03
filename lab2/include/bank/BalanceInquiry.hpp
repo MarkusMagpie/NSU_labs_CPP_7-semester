@@ -6,7 +6,8 @@
 enum class BalanceInquiryStatus {
     Success,
     UnknownAccount,
-    AccessDenied
+    AccessDenied,
+    AccountClosed
 };
 
 struct BalanceInquiryResult {

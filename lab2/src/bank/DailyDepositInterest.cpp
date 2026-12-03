@@ -19,6 +19,7 @@ void payDailyRemainingInterest(BankState& bank, DateTime timestamp) {
         if (depositAccount == nullptr) {
             throw std::runtime_error("Не найден счет вклада " + std::to_string(deposit->id));
         }
+        if (depositAccount->closed) continue;
         if (!std::isfinite(deposit->annualRate) || 
             deposit->annualRate < 0.0 ||
             !std::isfinite(depositAccount->balance)) {
@@ -69,6 +70,7 @@ void payDailyMinInterest(BankState& bank, DateTime timestamp) {
         if (depositAccount == nullptr) {
             throw std::runtime_error("Не найден счет вклада " + std::to_string(deposit->id));
         }
+        if (depositAccount->closed) continue;
         if (!depositAccount->dailyMinBalance.has_value()) {
             throw std::runtime_error("Не задан минимальный баланс за день для вклада " + std::to_string(deposit->id));
         }

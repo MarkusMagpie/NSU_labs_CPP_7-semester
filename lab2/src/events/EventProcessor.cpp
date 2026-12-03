@@ -7,6 +7,7 @@
 #include <types/DateTime.hpp>
 #include <bank/BalanceInquiry.hpp>
 #include <bank/AccountOpening.hpp>
+#include <bank/AccountClosure.hpp>
 #include <bank/AccountTopUp.hpp>
 #include <bank/AccountWithdrawal.hpp>
 #include <bank/DebitCardApplication.hpp>
@@ -78,6 +79,10 @@ bool processBalanceInquiry(BankState& bank, const PersonalAppealInput& appeal,
             return false;
         case BalanceInquiryStatus::AccessDenied:
             std::printf("%llu # %llu:%llu # Client error. Access denied\n",
+                operationTime.date, operationTime.time.hour, operationTime.time.minute);
+            return false;
+        case BalanceInquiryStatus::AccountClosed:
+            std::printf("%llu # %llu:%llu # Account closed\n",
                 operationTime.date, operationTime.time.hour, operationTime.time.minute);
             return false;
     }
@@ -198,6 +203,14 @@ void completeService(BankState& bank, std::size_t index) {
             success = createAccount(bank, client->id, operation, assignment.finishTime);
             break;
         }
+        case OperationType::CloseAccount: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+            success = closeAccount(bank, client->id, operation, assignment.finishTime);
+            break;
+        }
         case OperationType::TopUpFunds: {
             const Client* client = findAppealClient(bank, waiting.appeal);
             if (client == nullptr) {
@@ -255,7 +268,6 @@ void completeService(BankState& bank, std::size_t index) {
             success = getCreditCard(bank, client->id, operation, waiting.arrivalTime, assignment.finishTime);
             break;
         }
-        case OperationType::CloseAccount:
         case OperationType::GetLoan:
         case OperationType::MakeDeposit:
         case OperationType::CurrencyExchange:

@@ -145,6 +145,59 @@ TransferResult transfer(Account& from, Account& to, Money amount, DateTime times
     return TransferResult::Success;
 }
 
+TransferResult settleAccountClosure(Account& account, Account& bankAccount,
+    Money fee, DateTime timestamp, Money& payout)
+{
+    if (&account == &bankAccount || account.id == bankAccount.id) return TransferResult::SameAccount;
+    if (account.currency != bankAccount.currency) return TransferResult::DifferentCurrencies;
+    if (!isValidTime(timestamp.time)) return TransferResult::InvalidTime;
+
+    MoneyParts feeParts{};
+    MoneyParts payoutParts{};
+    Money newBankBalance;
+    Money payoutAmount; // сумма к выдаче закрывающему счет клиенту
+    try {
+        feeParts = moneyToParts(fee);
+        const MoneyParts balanceParts = moneyToParts(account.balance);
+        const MoneyParts bankBalanceParts = moneyToParts(bankAccount.balance);
+        if (feeParts.negative) return TransferResult::InvalidAmount;
+        if (balanceParts.negative || 
+            compareMagnitude(balanceParts, feeParts) < 0) {
+            return TransferResult::InsufficientFunds;
+        }
+
+        MoneyParts negativeFee = feeParts;
+        negativeFee.negative = true;
+        payoutParts = addParts(balanceParts, negativeFee); // баланс клиента - тариф
+        payoutAmount = fromParts(payoutParts);
+        newBankBalance = fromParts(addParts(bankBalanceParts, feeParts)); // баланс лицевого счета банка + тариф
+    } catch (const std::invalid_argument&) {
+        return TransferResult::AmountOutOfRange;
+    } catch (const std::overflow_error&) {
+        return TransferResult::AmountOutOfRange;
+    }
+
+    // логирование
+    if ((feeParts.whole != 0 || feeParts.thousandths != 0) &&
+        !OrderBook::logTransfer(timestamp, account.id, bankAccount.id, feeParts)) return TransferResult::LogError;
+    if ((payoutParts.whole != 0 || payoutParts.thousandths != 0) &&
+        !OrderBook::logWithdrawal(timestamp, account.id, payoutParts)) return TransferResult::LogError;
+
+    account.balance = 0.0; // при закрытии все деньги выдаются на руки
+    bankAccount.balance = newBankBalance;
+    
+    if (account.dailyMinBalance && account.balance < *account.dailyMinBalance) {
+        account.dailyMinBalance = account.balance;
+    }
+    if (bankAccount.dailyMinBalance && bankAccount.balance < *bankAccount.dailyMinBalance) {
+        bankAccount.dailyMinBalance = bankAccount.balance;
+    }
+
+    payout = payoutAmount;
+    
+    return TransferResult::Success;
+}
+
 TransferResult depositCash(Account& account, Money amount, DateTime timestamp) {
     if (!isValidTime(timestamp.time)) return TransferResult::InvalidTime;
 

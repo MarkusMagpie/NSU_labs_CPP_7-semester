@@ -103,7 +103,7 @@ std::size_t countClientAccounts(const BankState& bank, unsigned long long client
 
         if (account == nullptr) throw std::runtime_error("Не найден связанный счет клиента");
         
-        if (account->currency == currency) ++count;
+        if (!account->closed && account->currency == currency) ++count;
     }
 
     // просмотр bank.clientCredits связи клиента с кредитными счетами
@@ -114,7 +114,7 @@ std::size_t countClientAccounts(const BankState& bank, unsigned long long client
         
         if (account == nullptr) throw std::runtime_error("Не найден связанный кредитный счет клиента");
         
-        if (account->currency == currency) ++count;
+        if (!account->closed && account->currency == currency) ++count;
     }
 
     return count;

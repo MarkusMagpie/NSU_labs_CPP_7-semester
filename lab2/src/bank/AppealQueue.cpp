@@ -33,6 +33,7 @@ EnqueueAppealResult AppealQueue::enqueue(
     const OperationType operationType = parseOperationType(appeal->appeal.operations[operationIndex].text);
     if (operationType != OperationType::BalanceInquiry &&
         operationType != OperationType::CreateAccount &&
+        operationType != OperationType::CloseAccount &&
         operationType != OperationType::TopUpFunds &&
         operationType != OperationType::WithdrawFunds &&
         operationType != OperationType::RequestDebitCard &&

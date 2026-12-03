@@ -12,6 +12,7 @@ struct Account {
     Currency currency; // Валюта счета: RUB; YUAN; USD; EUR
     std::optional<Money> dailyMinBalance = std::nullopt; // минимальный баланс с начала учета за день
     AccountOrigin origin = AccountOrigin::Unknown; // операция, которой открыт счет
+    bool closed = false; // счет закрыт и больше не обслуживается
 };
 
 struct Deposit {

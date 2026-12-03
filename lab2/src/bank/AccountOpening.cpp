@@ -64,14 +64,14 @@ std::size_t countClientAccounts(const BankState& bank, unsigned long long client
         if (link->clientId != clientId) continue;
         const Account* account = bank.accounts.findById(link->accountId);
         if (account == nullptr) throw std::runtime_error("Не найден связанный счет клиента");
-        if (account->currency == currency) ++count;
+        if (!account->closed && account->currency == currency) ++count;
     }
     for (std::size_t i = 0; i < bank.clientCredits.size(); ++i) {
         const ClientCredit* link = bank.clientCredits.get(i);
         if (link->clientId != clientId) continue;
         const Account* account = bank.accounts.findById(link->accountId);
         if (account == nullptr) throw std::runtime_error("Не найден связанный кредитный счет клиента");
-        if (account->currency == currency) ++count;
+        if (!account->closed && account->currency == currency) ++count;
     }
     return count;
 }

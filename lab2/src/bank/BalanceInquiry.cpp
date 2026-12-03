@@ -16,6 +16,7 @@ BalanceInquiryResult inquireBalance(const BankState& bank,
     for (std::size_t i = 0; i < bank.clientAccounts.size(); ++i) {
         const ClientAccount* clientAccount = bank.clientAccounts.get(i);
         if (clientAccount->clientId == clientId && clientAccount->accountId == accountId) {
+            if (account->closed) return {BalanceInquiryStatus::AccountClosed, 0.0};
             return {
                 BalanceInquiryStatus::Success, 
                 account->balance
@@ -27,6 +28,7 @@ BalanceInquiryResult inquireBalance(const BankState& bank,
     for (std::size_t i = 0; i < bank.clientCredits.size(); ++i) {
         const ClientCredit* clientCredit = bank.clientCredits.get(i);
         if (clientCredit->clientId == clientId && clientCredit->accountId == accountId) {
+            if (account->closed) return {BalanceInquiryStatus::AccountClosed, 0.0};
             return {
                 BalanceInquiryStatus::Success, 
                 account->balance

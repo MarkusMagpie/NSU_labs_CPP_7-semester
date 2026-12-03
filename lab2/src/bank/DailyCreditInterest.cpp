@@ -19,6 +19,7 @@ void chargeDailyCreditInterest(BankState& bank, DateTime timestamp) {
         if (creditAccount == nullptr) {
             throw std::runtime_error("не был найден банковский счет кредита " + std::to_string(credit->id));
         }
+        if (creditAccount->closed) continue;
         if (!std::isfinite(credit->annualRate) || 
             credit->annualRate < 0.0 ||
             !std::isfinite(credit->loanAmount) || 

@@ -46,6 +46,10 @@ bool withdrawFunds(BankState& bank,
         printRefusal(operationTime, "Client error. Access denied");
         return false;
     }
+    if (ownership.status == BalanceInquiryStatus::AccountClosed) {
+        printRefusal(operationTime, "Account closed");
+        return false;
+    }
 
     // проверка того какой операцией был создан счет с accountId
     Account* account = bank.accounts.findById(accountId);
