@@ -1,0 +1,123 @@
+@startuml
+title Личное обращение - запрос баланса (Balance Inquiry)
+
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+
+boundary "stdin\nвходные данные" as Input
+participant "main()" as Main
+participant "readEvent()\nInputReader.cpp" as Reader
+participant "EventProcessor.cpp\nфункции обработки" as Processor
+participant "BankState\nтаблица клиентов" as Clients
+participant "AppealQueue" as Queue
+participant "WorkPlaceState\nрабочее место" as WorkPlace
+participant "BankState\nactiveAssignments" as Assignments
+participant "inquireBalance()\nBalanceInquiry.cpp" as Inquiry
+participant "BankState\nсчета и связи" as Tables
+boundary "stdout\nответ программы" as Output
+
+== Чтение и постановка в очередь ==
+Main -> Reader : readEvent(event)
+Reader -> Input : считать строки "Personal Appeal" и "Balance Inquiry"
+Input --> Reader : имя, категория клиента, номер счёта в строке операции
+Reader --> Main : Event{PersonalAppeal}
+
+Main -> Processor : processEvent(bank, event)
+Processor -> Processor : advanceServices(время обращения)
+note right of Processor
+  до обработки нового обращения завершаются
+  услуги, время окончания которых уже наступило
+end note
+Processor -> Processor : enqueuePersonalAppeal(bank, event)
+Processor -> Clients : findAppealClient() - найти клиента по имени и категории
+Clients --> Processor : клиент и его тип
+Processor -> Queue : enqueue(appeal, clientType)
+note right of Queue
+  для обычного клиента требуется Client Manager,
+  для VIP клиента - VIP Client Manager
+end note
+Queue --> Processor : Success
+
+Processor -> Processor : assignWaitingAppeals(время обращения)
+note right of Processor
+  перебирает рабочие места и пытается назначить ожидающие обращения 
+  на подходящие свободные места
+end note
+alt подходящее место свободно
+    Processor -> Queue : assignNext(workPlace)
+    Queue -> WorkPlace : установить busy = true
+    Queue --> Processor : WorkPlaceAssignment с обращением
+    Processor -> Assignments : сохранить назначение и время окончания
+else подходящее место занято или отсутствует
+    note over Queue, WorkPlace
+      обращение остаётся в очереди. В 19:00 все еще
+      ожидающим клиентам отказывают в обслуживании
+    end note
+end
+Processor --> Main : обработка входного события завершена
+
+opt обращение ожидало; место освободилось до закрытия
+    Main -> Processor : processEvent(следующее событие)\nили finishPendingServices(bank)
+    Processor -> Processor : advanceServices() и завершение другой услуги
+    Processor -> Processor : assignWaitingAppeals(время освобождения)
+    Processor -> Queue : assignNext(workPlace)
+    Queue -> WorkPlace : установить busy = true
+    Queue --> Processor : WorkPlaceAssignment с обращением
+    Processor -> Assignments : сохранить назначение и время окончания
+    Processor --> Main : продвижение времени завершено
+end
+note over Processor, Assignments
+  operationDurationMinutes(BalanceInquiry) = 5 минут.
+  Пример: начало в 10:00, окончание в 10:05.
+  На этом этапе считаю что баланс еще не запрашивался.
+end note
+
+== Завершение услуги при продвижении во времени ==
+note over Main, Processor
+  Произошло продвижение времени.
+  Следующее произвольное событие вызывает processEvent() -> advanceServices().
+  Важно что пока время не дошло до 10:05, Alice сидит на рабочем месте и ответа еще нема.
+end note
+Main -> Processor : processEvent(следующее событие)\nили finishPendingServices(bank)
+Processor -> Processor : advanceServices(until)
+Processor -> Assignments : nextServiceFinish() - найти ближайшее окончание среди занятых мест
+Assignments --> Processor : время окончания операции и индекс занятого места
+Processor -> Processor : completeService(bank, index)
+Processor -> Processor : processBalanceInquiry(..., finishTime)
+Processor -> Processor : разобрать номер счета из операции
+Processor -> Clients : findAppealClient() - повторно найти клиента
+Clients --> Processor : clientId
+Processor -> Inquiry : inquireBalance(bank, clientId, accountId)
+Inquiry -> Tables : accounts.findById(accountId)
+
+alt счет не найден
+    Tables --> Inquiry : nullptr
+    Inquiry --> Processor : UnknownAccount
+    Processor -> Output : Client error. Unknown account
+else счет найден
+    Tables --> Inquiry : Account
+    Inquiry -> Tables : проверить clientAccounts и clientCredits
+    alt счет не принадлежит клиенту
+        Tables --> Inquiry : подходящей связи нет
+        Inquiry --> Processor : AccessDenied
+        Processor -> Output : Client error. Access denied
+    else счет принадлежит клиенту, но закрыт
+        Tables --> Inquiry : связь найдена, account.closed = true
+        Inquiry --> Processor : AccountClosed
+        Processor -> Output : Account closed
+    else счет принадлежит клиенту и открыт
+        Tables --> Inquiry : связь найдена, account.closed = false
+        Inquiry --> Processor : Success и баланс
+        Processor -> Processor : printBalanceInquiry(finishTime, accountId, balance)
+        Processor -> Output : дата # время # Balance of счет # баланс
+    end
+end
+
+Processor -> Processor : обновить статус операции\nCompleted или Rejected
+Processor -> WorkPlace : освободить место; увеличить счетчики
+Processor -> Assignments : очистить завершенное назначение
+note over Processor, Output
+  В ответе используется finishTime услуги, а не время прихода
+end note
+@enduml
