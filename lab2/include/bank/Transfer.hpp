@@ -60,3 +60,6 @@ TransferResult settleAccountClosure(Account& account, // закрываемый 
 /* soldAccount + soldAmount; boughtAccount - boughtAmount*/
 TransferResult exchangeCash(Account& soldAccount, Account& boughtAccount,
     Money soldAmount, Money boughtAmount, DateTime timestamp);
+
+// выдать займ наличными и принять отдельно уплаченный клиентом тариф
+TransferResult issueLoanCash(Account& bankAccount, Money amount, Money fee, DateTime timestamp);

@@ -9,6 +9,7 @@
 #include <bank/AccountOpening.hpp>
 #include <bank/AccountClosure.hpp>
 #include <bank/CurrencyExchange.hpp>
+#include <bank/LoanIssue.hpp>
 #include <bank/AccountTopUp.hpp>
 #include <bank/AccountWithdrawal.hpp>
 #include <bank/DebitCardApplication.hpp>
@@ -232,6 +233,15 @@ void completeService(BankState& bank, std::size_t index) {
         case OperationType::CurrencyExchange:
             success = exchangeCurrency(bank, operation, assignment.finishTime);
             break;
+        case OperationType::GetLoan: {
+            const Client* client = findAppealClient(bank, waiting.appeal);
+            if (client == nullptr) {
+                throw std::runtime_error(std::string("Клиент не найден: ") + waiting.appeal.name);
+            }
+
+            success = getLoan(bank, client->id, operation, assignment.finishTime);
+            break;
+        }
         case OperationType::RequestDebitCard: {
             const Client* client = findAppealClient(bank, waiting.appeal);
             if (client == nullptr) {
@@ -272,7 +282,6 @@ void completeService(BankState& bank, std::size_t index) {
             success = getCreditCard(bank, client->id, operation, waiting.arrivalTime, assignment.finishTime);
             break;
         }
-        case OperationType::GetLoan:
         case OperationType::MakeDeposit:
             throw std::runtime_error(std::string("Операция пока не реализована: ") + operation);
     }
@@ -307,9 +316,9 @@ void completeService(BankState& bank, std::size_t index) {
 
         // ПЕРЕХОД МЕЖДУ РАБОЧИМИ МЕСТАМИ
         /* --- если следующая услуга требует другого рабочего места -> клиент повторно встает в очередь --- */
-        const WorkPlaceType requiredWorkPlace = nextType == OperationType::CurrencyExchange ?
+        WorkPlaceType requiredWorkPlace = nextType == OperationType::CurrencyExchange ?
             WorkPlaceType::CurrencyExchange : (nextType == OperationType::TopUpFunds ||
-            nextType == OperationType::WithdrawFunds) ?
+            nextType == OperationType::WithdrawFunds || nextType == OperationType::GetLoan) ?
             WorkPlaceType::CashDesk :
             (client != nullptr && (client->type == ClientType::VipIndividualClient ||
                 client->type == ClientType::VipLegalEntity) ?
@@ -335,7 +344,7 @@ void completeService(BankState& bank, std::size_t index) {
 
             // повторная постановка в очередь
             waiting.status = AppealStatus::Waiting;
-            const EnqueueAppealResult result = bank.appealQueue.enqueue(assignment.appeal, client->type);
+            EnqueueAppealResult result = bank.appealQueue.enqueue(assignment.appeal, client->type);
 
             if (result != EnqueueAppealResult::Success) {
                 throw std::runtime_error("Не удалось поставить обращение в очередь другого рабочего места");

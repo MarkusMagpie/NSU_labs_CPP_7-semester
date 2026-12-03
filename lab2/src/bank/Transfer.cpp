@@ -231,6 +231,49 @@ TransferResult depositCash(Account& account, Money amount, DateTime timestamp) {
     return TransferResult::Success;
 }
 
+TransferResult issueLoanCash(Account& bankAccount, Money amount, Money fee, DateTime timestamp) {
+    if (!isValidTime(timestamp.time)) return TransferResult::InvalidTime;
+    MoneyParts amountParts{};
+    MoneyParts feeParts{};
+    Money newBalance;
+    Money afterWithdrawal;
+    try {
+        amountParts = moneyToParts(amount);
+        feeParts = moneyToParts(fee);
+        if (amountParts.negative || 
+            (amountParts.whole == 0 && amountParts.thousandths == 0) ||
+            feeParts.negative) return TransferResult::InvalidAmount;
+        
+        const MoneyParts bankBalance = moneyToParts(bankAccount.balance);
+        if (bankBalance.negative || 
+            compareMagnitude(bankBalance, amountParts) < 0) {
+            return TransferResult::InsufficientFunds;
+        }
+
+        MoneyParts negativeAmount = amountParts;
+        negativeAmount.negative = true;
+        afterWithdrawal = fromParts(addParts(bankBalance, negativeAmount)); // счет банка - вся сумма займа
+        newBalance = fromParts(addParts(moneyToParts(afterWithdrawal), feeParts)); // счет банка + тариф за займ
+    } catch (const std::invalid_argument&) {
+        return TransferResult::AmountOutOfRange;
+    } catch (const std::overflow_error&) {
+        return TransferResult::AmountOutOfRange;
+    }
+
+    // вся сумма выдается клиенту; тариф он вносит отдельно наличными
+    if (!OrderBook::logWithdrawal(timestamp, bankAccount.id, amountParts)) return TransferResult::LogError;
+    if ((feeParts.whole != 0 || feeParts.thousandths != 0) &&
+        !OrderBook::logDeposit(timestamp, bankAccount.id, feeParts)) return TransferResult::LogError;
+
+    bankAccount.balance = newBalance;
+
+    if (bankAccount.dailyMinBalance && afterWithdrawal < *bankAccount.dailyMinBalance) {
+        bankAccount.dailyMinBalance = afterWithdrawal;
+    }
+    
+    return TransferResult::Success;
+}
+
 TransferResult exchangeCash(Account& soldAccount, Account& boughtAccount,
     Money soldAmount, 
     Money boughtAmount, 

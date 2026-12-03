@@ -59,8 +59,10 @@ EnqueueAppealResult AppealQueue::enqueue(
         default:
             return EnqueueAppealResult::UnsupportedClient;
     }
-    // операция "Пополнение счёта" обслуживается в кассе (для всех типов клиентов)
-    if (operationType == OperationType::TopUpFunds || operationType == OperationType::WithdrawFunds) {
+    // операции обслуживаются в кассе (для всех типов клиентов)
+    if (operationType == OperationType::TopUpFunds || 
+        operationType == OperationType::WithdrawFunds ||
+        operationType == OperationType::GetLoan) {
         requiredWorkPlace = WorkPlaceType::CashDesk;
     }
     // операция "Обмен валюты" выполняется в обменном пункте

@@ -48,6 +48,7 @@ unsigned long long operationDurationMinutes(OperationType type) {
         case OperationType::BalanceInquiry: return 5;
         case OperationType::CreateAccount: return 10;
         case OperationType::CloseAccount: return 25;
+        case OperationType::GetLoan: return 45;
         case OperationType::CurrencyExchange: return 10;
         case OperationType::TopUpFunds: return 5;
         case OperationType::WithdrawFunds: return 5; // в ТЗ указаны и 5 и 10 минут
