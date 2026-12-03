@@ -28,6 +28,7 @@ add_library(bank_core STATIC
     src/bank/AccountClosure.cpp
     src/bank/AccountTopUp.cpp
     src/bank/AccountWithdrawal.cpp
+    src/bank/CurrencyExchange.cpp
     src/bank/DebitCardApplication.cpp
     src/bank/CreditCardApplication.cpp
     src/bank/DebitCardIssue.cpp

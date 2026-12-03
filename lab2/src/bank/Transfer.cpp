@@ -231,6 +231,59 @@ TransferResult depositCash(Account& account, Money amount, DateTime timestamp) {
     return TransferResult::Success;
 }
 
+TransferResult exchangeCash(Account& soldAccount, Account& boughtAccount,
+    Money soldAmount, 
+    Money boughtAmount, 
+    DateTime timestamp)
+{
+    if (&soldAccount == &boughtAccount || soldAccount.id == boughtAccount.id) return TransferResult::SameAccount;
+    if (!isValidTime(timestamp.time)) return TransferResult::InvalidTime;
+
+    MoneyParts soldParts{};
+    MoneyParts boughtParts{};
+    Money newSoldBalance;
+    Money newBoughtBalance;
+    try {
+        soldParts = moneyToParts(soldAmount);
+        boughtParts = moneyToParts(boughtAmount);
+        if (soldParts.negative || (soldParts.whole == 0 && soldParts.thousandths == 0) ||
+            boughtParts.negative || (boughtParts.whole == 0 && boughtParts.thousandths == 0)) {
+            return TransferResult::InvalidAmount;
+        }
+        
+        const MoneyParts soldBalance = moneyToParts(soldAccount.balance);
+        const MoneyParts boughtBalance = moneyToParts(boughtAccount.balance);
+        if (boughtBalance.negative || compareMagnitude(boughtBalance, boughtParts) < 0) {
+            return TransferResult::InsufficientFunds;
+        }
+
+        MoneyParts negativeBought = boughtParts;
+        negativeBought.negative = true;
+        newSoldBalance = fromParts(addParts(soldBalance, soldParts));
+        newBoughtBalance = fromParts(addParts(boughtBalance, negativeBought));
+    } catch (const std::invalid_argument&) {
+        return TransferResult::AmountOutOfRange;
+    } catch (const std::overflow_error&) {
+        return TransferResult::AmountOutOfRange;
+    }
+
+    // лог зачисления наличных клиента и выдачи наличных в другой валюте
+    if (!OrderBook::logDeposit(timestamp, soldAccount.id, soldParts)) return TransferResult::LogError;
+    if (!OrderBook::logWithdrawal(timestamp, boughtAccount.id, boughtParts)) return TransferResult::LogError;
+
+    soldAccount.balance = newSoldBalance;
+    boughtAccount.balance = newBoughtBalance;
+
+    if (soldAccount.dailyMinBalance && soldAccount.balance < *soldAccount.dailyMinBalance) {
+        soldAccount.dailyMinBalance = soldAccount.balance;
+    }
+    if (boughtAccount.dailyMinBalance && boughtAccount.balance < *boughtAccount.dailyMinBalance) {
+        boughtAccount.dailyMinBalance = boughtAccount.balance;
+    }
+
+    return TransferResult::Success;
+}
+
 TransferResult withdrawCashWithFee(Account& account, Account& bankAccount,
     Money amount, Money fee, DateTime timestamp)
 {

@@ -34,6 +34,7 @@ EnqueueAppealResult AppealQueue::enqueue(
     if (operationType != OperationType::BalanceInquiry &&
         operationType != OperationType::CreateAccount &&
         operationType != OperationType::CloseAccount &&
+        operationType != OperationType::CurrencyExchange &&
         operationType != OperationType::TopUpFunds &&
         operationType != OperationType::WithdrawFunds &&
         operationType != OperationType::RequestDebitCard &&
@@ -45,7 +46,9 @@ EnqueueAppealResult AppealQueue::enqueue(
 
     // см. таблицу стр. 16 - юр лицам услуга "Заявка на кредитную карту" не оказывается
     // получение кредитной карты для обычного юрлица также недоступно
-    if ((operationType == OperationType::RequestCreditCard || operationType == OperationType::GetCreditCard) &&
+    if ((operationType == OperationType::RequestCreditCard || 
+        operationType == OperationType::GetCreditCard ||
+        operationType == OperationType::CurrencyExchange) &&
         clientType == ClientType::LegalEntity) {
         return EnqueueAppealResult::UnsupportedClient;
     }
@@ -69,6 +72,10 @@ EnqueueAppealResult AppealQueue::enqueue(
     // операция "Пополнение счёта" обслуживается в кассе (для всех типов клиентов)
     if (operationType == OperationType::TopUpFunds || operationType == OperationType::WithdrawFunds) {
         requiredWorkPlace = WorkPlaceType::CashDesk;
+    }
+    // операция "Обмен валюты" выполняется в обменном пункте
+    if (operationType == OperationType::CurrencyExchange) {
+        requiredWorkPlace = WorkPlaceType::CurrencyExchange;
     }
 
     // заполняю запись в очереди личных обращений

@@ -8,6 +8,7 @@
 #include <bank/BalanceInquiry.hpp>
 #include <bank/AccountOpening.hpp>
 #include <bank/AccountClosure.hpp>
+#include <bank/CurrencyExchange.hpp>
 #include <bank/AccountTopUp.hpp>
 #include <bank/AccountWithdrawal.hpp>
 #include <bank/DebitCardApplication.hpp>
@@ -228,6 +229,9 @@ void completeService(BankState& bank, std::size_t index) {
             success = withdrawFunds(bank, client->id, operation, assignment.finishTime);
             break;
         }
+        case OperationType::CurrencyExchange:
+            success = exchangeCurrency(bank, operation, assignment.finishTime);
+            break;
         case OperationType::RequestDebitCard: {
             const Client* client = findAppealClient(bank, waiting.appeal);
             if (client == nullptr) {
@@ -270,7 +274,6 @@ void completeService(BankState& bank, std::size_t index) {
         }
         case OperationType::GetLoan:
         case OperationType::MakeDeposit:
-        case OperationType::CurrencyExchange:
             throw std::runtime_error(std::string("Операция пока не реализована: ") + operation);
     }
     // обновление статуса операции
@@ -289,10 +292,13 @@ void completeService(BankState& bank, std::size_t index) {
         const OperationType nextType = parseOperationType(nextOperation);
         // см. таблицу стр. 16 - юр лицам услуга "Заявка на кредитную карту" не оказывается
         // получение кредитной карты для обычного юрлица также недоступно
+        // обмен валюты для юрлица
         const Client* client = findAppealClient(bank, waiting.appeal);
-        if ((nextType == OperationType::RequestCreditCard || nextType == OperationType::GetCreditCard) &&
-            client != nullptr &&
-            client->type == ClientType::LegalEntity) {
+        if ((nextType == OperationType::RequestCreditCard || 
+            nextType == OperationType::GetCreditCard ||
+            nextType == OperationType::CurrencyExchange) &&
+            client != nullptr && client->type == ClientType::LegalEntity) 
+        {
             waiting.operationStatuses[i] = AppealOperationStatus::Rejected;
             std::printf("%llu # %llu:%llu # Service not available\n",
                 assignment.finishTime.date, assignment.finishTime.time.hour, assignment.finishTime.time.minute);
@@ -301,7 +307,8 @@ void completeService(BankState& bank, std::size_t index) {
 
         // ПЕРЕХОД МЕЖДУ РАБОЧИМИ МЕСТАМИ
         /* --- если следующая услуга требует другого рабочего места -> клиент повторно встает в очередь --- */
-        const WorkPlaceType requiredWorkPlace = (nextType == OperationType::TopUpFunds ||
+        const WorkPlaceType requiredWorkPlace = nextType == OperationType::CurrencyExchange ?
+            WorkPlaceType::CurrencyExchange : (nextType == OperationType::TopUpFunds ||
             nextType == OperationType::WithdrawFunds) ?
             WorkPlaceType::CashDesk :
             (client != nullptr && (client->type == ClientType::VipIndividualClient ||
@@ -427,7 +434,8 @@ void enqueuePersonalAppeal(BankState& bank, Event& event) {
     // недоступная первая услуга не должна прерывать остальные услуги обращения
     for (unsigned long long i = 0; i < appeal->appeal.operationCount; ++i) {
         const OperationType type = parseOperationType(appeal->appeal.operations[i].text);
-        if ((type != OperationType::RequestCreditCard && type != OperationType::GetCreditCard) ||
+        if ((type != OperationType::RequestCreditCard && type != OperationType::GetCreditCard &&
+             type != OperationType::CurrencyExchange) ||
             client->type != ClientType::LegalEntity) {
             break;
         }

@@ -55,3 +55,8 @@ TransferResult settleAccountClosure(Account& account, // закрываемый 
     Money fee, 
     DateTime timestamp, 
     Money& payout);
+
+// принять продаваемую валюту и выдать покупаемую при обмене наличных
+/* soldAccount + soldAmount; boughtAccount - boughtAmount*/
+TransferResult exchangeCash(Account& soldAccount, Account& boughtAccount,
+    Money soldAmount, Money boughtAmount, DateTime timestamp);
