@@ -316,13 +316,25 @@ void completeService(BankState& bank, std::size_t index) {
 
         // ПЕРЕХОД МЕЖДУ РАБОЧИМИ МЕСТАМИ
         /* --- если следующая услуга требует другого рабочего места -> клиент повторно встает в очередь --- */
-        WorkPlaceType requiredWorkPlace = nextType == OperationType::CurrencyExchange ?
-            WorkPlaceType::CurrencyExchange : (nextType == OperationType::TopUpFunds ||
-            nextType == OperationType::WithdrawFunds || nextType == OperationType::GetLoan) ?
-            WorkPlaceType::CashDesk :
-            (client != nullptr && (client->type == ClientType::VipIndividualClient ||
-                client->type == ClientType::VipLegalEntity) ?
-                WorkPlaceType::VipClientManager : WorkPlaceType::ClientManager);
+        // определить место для следующей операции
+        WorkPlaceType requiredWorkPlace;
+        if (nextType == OperationType::CurrencyExchange) {
+            // обмен валюты -> обменный пункт
+            requiredWorkPlace = WorkPlaceType::CurrencyExchange;
+        } else if (nextType == OperationType::TopUpFunds ||
+            nextType == OperationType::WithdrawFunds ||
+            nextType == OperationType::GetLoan) {
+            // пополнение, снятие и выдача займа -> касса
+            requiredWorkPlace = WorkPlaceType::CashDesk;
+        } else if (client != nullptr &&
+            (client->type == ClientType::VipIndividualClient ||
+             client->type == ClientType::VipLegalEntity)) {
+            // остальные операции VIP клиента -> VIP менеджер
+            requiredWorkPlace = WorkPlaceType::VipClientManager;
+        } else {
+            // остальные операции обычного клиента -> окно обращений
+            requiredWorkPlace = WorkPlaceType::ClientManager;
+        }
         
         if (assignment.workPlace->type != requiredWorkPlace) {
             if (client == nullptr) throw std::runtime_error("Клиент для перехода к другому месту не найден");
