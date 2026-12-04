@@ -1,0 +1,132 @@
+@startuml
+title Личное обращение - заявка на кредитную карту (Request Credit Card)
+
+hide footbox
+skinparam sequenceMessageAlign center
+autonumber
+
+boundary "stdin\nвходные данные" as Input
+participant "main()" as Main
+participant "readEvent()\nInputReader.cpp" as Reader
+participant "EventProcessor.cpp\nфункции обработки" as Processor
+participant "BankState\nтаблица клиентов" as Clients
+participant "AppealQueue" as Queue
+participant "WorkPlaceState\nрабочее место" as WorkPlace
+participant "BankState\nactiveAssignments" as Assignments
+participant "requestCreditCard()\nCreditCardApplication.cpp" as Request
+participant "BankState\ncreditCardApplications" as Applications
+boundary "stdout\nответ программы" as Output
+
+note over Input, Output
+  показано обращение существующего клиента с одной операцией
+  Request Credit Card в рабочее время. Данные банка уже загружены.
+end note
+
+== Чтение и постановка в очередь ==
+Main -> Reader : readEvent(event)
+Reader -> Input : считать строки "Personal Appeal" и "Request Credit Card"
+Input --> Reader : имя, категория клиента, строка операции с параметрами
+Reader --> Main : Event{PersonalAppeal}
+
+Main -> Processor : processEvent(bank, event)
+Processor -> Processor : advanceServices(время обращения)
+note right of Processor
+  до обработки нового обращения завершаются
+  услуги, время окончания которых уже наступило
+end note
+Processor -> Processor : enqueuePersonalAppeal(bank, event)
+Processor -> Clients : findAppealClient() - найти клиента по имени и категории
+Clients --> Processor : клиент и его тип
+
+alt обычное юридическое лицо
+    Processor -> Processor : отметить операцию как Rejected
+    Processor -> Output : дата # время обращения # Service not available
+    note right of Processor
+      услуга обычному юридическому лицу не оказывается -> обращение не попадает в очередь
+    end note
+    Processor --> Main : обработка входного события завершена
+else физическое лицо или VIP клиент
+    Processor -> Queue : enqueue(appeal, clientType)
+    note right of Queue
+      для обычного физического лица требуется Client Manager,
+      для VIP клиента - VIP Client Manager
+    end note
+    Queue --> Processor : Success
+
+    Processor -> Processor : assignWaitingAppeals(время обращения)
+    note right of Processor
+      перебирает рабочие места и пытается назначить ожидающие обращения
+      на подходящие свободные места
+    end note
+    alt подходящее место свободно
+        Processor -> Queue : assignNext(workPlace)
+        Queue -> WorkPlace : установить busy = true
+        Queue --> Processor : WorkPlaceAssignment с обращением
+        Processor -> Assignments : сохранить назначение и время окончания
+    else подходящее место занято или отсутствует
+        note over Queue, WorkPlace
+          обращение остается в очереди. В 19:00 все еще
+          ожидающим клиентам отказывают в обслуживании
+        end note
+    end
+    Processor --> Main : обработка входного события завершена
+
+    opt обращение ожидало; место освободилось до закрытия
+        Main -> Processor : processEvent(следующее событие)\nили finishPendingServices(bank)
+        Processor -> Processor : advanceServices() и завершение другой услуги
+        Processor -> Processor : assignWaitingAppeals(время освобождения)
+        Processor -> Queue : assignNext(workPlace)
+        Queue -> WorkPlace : установить busy = true
+        Queue --> Processor : WorkPlaceAssignment с обращением
+        Processor -> Assignments : сохранить назначение и время окончания
+        Processor --> Main : продвижение времени завершено
+    end
+    note over Processor, Assignments
+      operationDurationMinutes(RequestCreditCard) = 10 минут.
+      Пример: начало в 10:00, окончание в 10:10.
+      На этом этапе заявка еще не сохранена.
+    end note
+
+    == Завершение услуги при продвижении во времени ==
+    note over Main, Processor
+      следующее событие вызывает processEvent() -> advanceServices().
+      В конце ввода активные услуги продвигает finishPendingServices().
+      Назначение и завершение могут произойти в одном advanceServices(),
+      если время уже продвинуто до окончания услуги.
+    end note
+    Main -> Processor : processEvent(следующее событие)\nили finishPendingServices(bank)
+    Processor -> Processor : advanceServices(until)
+    Processor -> Assignments : nextServiceFinish() - найти ближайшее окончание
+    Assignments --> Processor : время окончания операции и индекс занятого места
+    Processor -> Processor : completeService(bank, index)
+    Processor -> Clients : findAppealClient() - повторно найти клиента
+    Clients --> Processor : clientId
+    Processor -> Request : requestCreditCard(bank, clientId, operation, finishTime)
+
+    Request -> Request : разобрать валюту, тип кредита и сумму из строки операции
+    Request -> Request : parseCurrency(), parseCreditType(), moneyFromParts()
+    Request -> Request : подготовить CreditCardApplication
+    note right of Request
+      заявка хранит clientId, валюту, тип кредита, сумму
+      и submittedAt = finishTime; issued изначально false
+    end note
+    Request -> Applications : creditCardApplications.add(application)
+    alt заявка сохранена
+        Applications --> Request : true
+        Request -> Output : дата # время # Credit Card Application Received
+        Request --> Processor : возврат из функции void
+        Processor -> Processor : success = true; статус операции Completed
+        Processor -> WorkPlace : освободить место; увеличить счетчики
+        Processor -> Assignments : очистить завершенное назначение
+    else таблица заявок заполнена
+        Applications --> Request : false
+        Request --> Processor : исключение runtime_error
+        note right of Processor : ошибка передается в main(), программа завершается
+    end
+    note over Request, Applications
+      некорректная строка или неверные параметры также вызывают исключение.
+      При заявке счет не открывается, карта не выдается;
+      денежных движений и записей в журнале нет.
+    end note
+end
+@enduml
