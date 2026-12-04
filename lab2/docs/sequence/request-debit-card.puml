@@ -18,8 +18,7 @@ participant "BankState\ndebitCardApplications" as Applications
 boundary "stdout\nответ программы" as Output
 
 note over Input, Output
-  показано обращение существующего клиента с одной операцией
-  Request Debit Card в рабочее время. Данные банка уже загружены.
+  показано обращение существующего клиента с одной операцией Request Debit Card в рабочее время. Данные банка уже загружены.
 end note
 
 == Чтение и постановка в очередь ==
